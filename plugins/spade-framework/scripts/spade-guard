@@ -1006,11 +1006,13 @@ EOF
 }
 
 rollup_green() {
-    # Arguments: gh pr view JSON. Returns 0 when every check is SUCCESS or SKIPPED and at least one exists.
+    # Arguments: gh pr view JSON. Returns 0 when at least one check is SUCCESS and
+    # every other is SKIPPED or NEUTRAL. NEUTRAL is a check with no opinion, such
+    # as a rate-limited review bot, so it neither passes nor blocks a PR on its own.
     printf '%s' "$1" | jq -e '
-        (.statusCheckRollup // []) as $checks
-        | ($checks | length) > 0
-        and all($checks[]; ((.conclusion // .state // "") | ascii_upcase) as $c | $c == "SUCCESS" or $c == "SKIPPED")
+        [(.statusCheckRollup // [])[] | ((.conclusion // .state // "") | ascii_upcase)] as $states
+        | any($states[]; . == "SUCCESS")
+        and all($states[]; . == "SUCCESS" or . == "SKIPPED" or . == "NEUTRAL")
     ' >/dev/null 2>&1
 }
 
@@ -1230,7 +1232,7 @@ guard_merge() {
     head_sha=$(printf '%s' "$view" | jq -r '.headRefOid')
     [ "$is_draft" = false ] || deny "SPADE guard: PR $number is a draft. Drafts are never merged unattended."
     [ "$mergeable" = MERGEABLE ] || deny "SPADE guard: PR $number reports mergeable=$mergeable. Only MERGEABLE merges."
-    rollup_green "$view" || deny "SPADE guard: PR $number has no checks or a check that is not SUCCESS or SKIPPED. On-green needs at least one green check and no other state."
+    rollup_green "$view" || deny "SPADE guard: PR $number has no green check, or a check that is not SUCCESS, SKIPPED or NEUTRAL. On-green needs at least one green check and no failing or pending one."
     reviewed_file="$repo/.spade/guard/reviewed-head-$number"
     [ -f "$reviewed_file" ] || deny "SPADE guard: no recorded Evaluate for PR $number ($reviewed_file). Run the two-axis Delivery Review and Evaluate on the current head first."
     reviewed=$(head -n 1 "$reviewed_file" | awk '{print $1}')

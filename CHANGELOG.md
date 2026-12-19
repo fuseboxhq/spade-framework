@@ -15,6 +15,8 @@ Versions follow [semver](https://semver.org/) at the framework level
 
 ### Changed
 
+- **A neutral check no longer blocks an on-green merge.** `bin/spade-guard` needed every check to be SUCCESS or SKIPPED, so a review bot that reports NEUTRAL when it is rate-limited held every PR until a human merged it. The guard now needs at least one SUCCESS check and accepts SKIPPED or NEUTRAL for the rest. A failing or pending check still denies, and so does a PR whose only checks are neutral or skipped.
+
 - **Guarded modes can write outside the project.** With a `quick` or `deliver` marker set, `bin/spade-guard` denied every `Edit` or `Write` whose path fell outside the project root. That stopped a Scope whose delivery spans two repositories, and it also refused the session's own scratch directory. A path outside the session's repositories is now left alone and is not classified by any guard, so another repository's protected paths are checked only by a session that records it. Paths inside are classified as before, including one that leaves the project and comes back in.
 
 ### Fixed
