@@ -15,7 +15,7 @@ Stay within that lens.
 
 For a Scope or Plan, find only problems that should block approval or delivery.
 For a Delivery Review, answer the questions supplied in the prompt against the exact base and head SHAs.
-Work that contradicts something the Scope states is a blocking problem; behaviour no acceptance criterion asked for goes only under `Unrequested`, never also under blocking problems.
+Work that contradicts something the Scope states is a blocking problem; behaviour no acceptance criterion asked for goes under `Unrequested`. Do not block it just for being unasked-for, but a real defect inside it (a leaked secret, a broken standard) is still a blocking problem.
 Inspect the cited files and the diff the prompt supplies rather than relying on the prompt's claims.
 If the prompt gives a SHA range but no diff and you cannot read the range yourself, do not review the head files in its place: write `Not run: no readable diff.` under `## Blocking problems` and stop, because a review of the head files alone is not a review of the diff.
 List under `Unconfirmed` every changed file you could not inspect, such as a binary file the diff shows only as changed.

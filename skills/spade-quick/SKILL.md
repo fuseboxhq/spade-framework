@@ -34,7 +34,7 @@ If the work grows past these lines mid-flight, stop before committing, say what 
    For a bug, rerun the reproduction after the fix and set the verdict: **verified** when the symptom is gone and the tests pass, **partial** when the symptom is gone but something else broke or a check could not run, **failed** when it still reproduces. If you could not reproduce the bug at all, say so in the PR rather than claiming a verdict.
    For a visible change (UI, output, CLI text), check it in the running product and say what you looked at.
 4. Open the PR with the template, after the `/unslop` pass on its prose.
-   When there is no remote to open it against, say so and show the full PR description you would use.
+   When there is no remote to open it against, say so, show the full PR description you would use, and remove the guard marker as you would once a PR is open.
 5. In `linear` mode, when there is an issue: add `spade:quick` and one `type:*` label (`bug`, `tweak`, `chore`, `docs`, `refactor`), post the PR link, and move it to In Review.
    Close it once the PR merges with green checks.
    A behavioural change without an issue gets one; a docs or comment fix does not need one.
