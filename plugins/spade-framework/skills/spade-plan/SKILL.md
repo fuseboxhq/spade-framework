@@ -25,7 +25,7 @@ Put effort into the approach, the forks you rejected, and the risks; keep tasks 
 ## The Plan
 
 Use the format in `references/FRAMEWORK.md` § Plan.
-Under `/spade --deliver` with no Plan signal (`references/FRAMEWORK.md` § Plan signals and the lean Plan), write the lean Plan instead: the approval line naming the signals you checked and the architecture check, the acceptance criteria, one-line tasks with "done when" and "verify with", and Halts. Leave Approach, Risks, and Bundles to the PR body.
+Under `/spade --deliver` with no Plan signal (`references/FRAMEWORK.md` § Plan signals and the lean Plan), write the lean Plan instead: the approval line naming the signals you checked and the architecture check, the acceptance criteria, one-line tasks with "done when" and "verify with", and Halts. Do not add Approach, Risks, or Bundles sections; they go in the PR body.
 
 - **Acceptance criteria.** Copy the Scope's criteria as written, so the repository keeps the finish line the Plan was approved against.
 - **Approach.** What will be built and how, the patterns and libraries it uses, and the forks you rejected, each with the reason it lost.

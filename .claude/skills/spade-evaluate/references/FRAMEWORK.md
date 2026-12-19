@@ -110,7 +110,8 @@ Approved by Deliver auto-approval, <date> (lean: no Plan signal; checked <signal
 ```
 
 A conflict with ARCHITECTURE.md or ANTI-PATTERNS.md is tripwire 3 and halts; a lean Plan never records one.
-The lean Plan drops Approach, Risks, and Bundles; the approach, the rejected forks, and the risks go in the PR body, which carries them anyway (§ The Deliver level, step 6).
+The lean Plan has only the sections above: no Approach, Risks, or Bundles. The approach, the rejected forks, and the risks go in the PR body, which carries them anyway (§ The Deliver level, step 6).
+The lean path skips only that prose and the review before code. Every later step still runs, however small the change: the Delivery Review on base..head and Evaluate on the reviewed head, with or without a PR.
 Signals keep being checked while the diff grows: when one appears mid-build, stop, write the full Plan, and run the review before code before carrying on.
 
 The Plan file is the working checklist.
