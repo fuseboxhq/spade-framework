@@ -27,7 +27,7 @@ SCOPE -> PLAN -> APPROVE -> DELIVER -> EVALUATE -> SHIP
 `*` At the Deliver autonomy level with guards live, Approve is machine-recorded and Evaluate is agent-recorded when every criterion has fresh evidence.
 Both stay human on the Plan and Scope levels and whenever guards are not live.
 
-Evaluate failures loop back: small defects to Deliver, a wrong approach to Plan.
+Evaluate failures loop back: small defects to Deliver, a wrong approach to Plan (on a lean Plan, to a full one).
 
 ### Scope
 
@@ -81,6 +81,36 @@ Mark tasks that need a human with `(human)`.
 There is no fixed task count; `autonomy.size_ceiling` decides when a Plan is big enough to need human eyes.
 Before planning, read ARCHITECTURE.md, PATTERNS.md, ANTI-PATTERNS.md, and matching learnings (§ Learnings), and name any conflict in the Plan.
 
+#### Plan signals and the lean Plan
+
+Under Deliver, the full Plan above and the review before code are kept for work that carries a Plan signal:
+
+- the human asked for a Plan (`--plan`, or "plan it first");
+- the change touches a category in § Security-sensitive path surface;
+- it adds a dependency, or touches a schema, migration, or data layer;
+- it changes a public interface or a contract another system relies on;
+- it needs more than one PR, or is likely to pass half of `autonomy.size_ceiling`.
+
+With no signal, Deliver writes a lean Plan instead and goes straight to code:
+
+```markdown
+# Plan: <Scope title>
+
+Scope: <link or path>
+Approved by Deliver auto-approval, <date> (lean: no Plan signal; checked <signals>). Architecture: <no conflict, or the conflict>.
+
+## Acceptance criteria
+<copied from the Scope>
+
+## Tasks
+- [ ] 1. <outcome> - done when <observable result>; verify with <command or evidence>.
+
+## Halts
+```
+
+The lean Plan drops Approach, Risks, and Bundles; the approach, the rejected forks, and the risks go in the PR body, which carries them anyway (§ The Deliver level, step 6).
+Signals keep being checked while the diff grows: when one appears mid-build, stop, write the full Plan, and run the review before code before carrying on.
+
 The Plan file is the working checklist.
 Deliver ticks tasks as they finish and commits the file on the delivery branch, so it survives context compaction and doubles as the resume point.
 In `linear` mode the Plan is also posted as a comment on the Scope issue when it is written, and the final state is posted when the run ends.
@@ -95,6 +125,7 @@ Approval is a real check: does it fit the architecture, are there gaps, are the 
 
 On the Deliver level the orchestrator records a machine-attributed approval instead (§ Deliver).
 It covers the Plan only; it never authorises a merge.
+On a full Plan it rests on the review result; on a lean Plan it attests that the Plan signals were checked and none was present, and that the architecture and anti-pattern check found no conflict.
 
 ### Deliver
 
@@ -212,12 +243,12 @@ Every run ends with three short sections, in this order:
 Deliver writes code and opens a PR without stopping at the Approve gate.
 Everything above still applies; this is what it adds.
 
-1. **Scope, Plan, review.** Author and lock the Scope, write the Plan, then run one `/spade-review` pass over Scope and Plan together. A blocking finding is tripwire 2.
-2. **Auto-approve.** Record `Approved by Deliver auto-approval, <date>` in the Plan with the review result and a one-line architecture check. This approves the Plan only. In `linear` mode post the Plan on the Scope issue and move it to Delivering.
+1. **Scope, then the Plan the work needs.** Author and lock the Scope, then check the Plan signals (§ Plan signals and the lean Plan). With a signal, write the full Plan and run one `/spade-review` pass over Scope and Plan together; a blocking finding is tripwire 2. With none, write the lean Plan and skip the review before code.
+2. **Auto-approve.** Record the approval line in the Plan: on a full Plan with the review result, on a lean Plan with the signals checked; both with a one-line architecture check. This approves the Plan only. In `linear` mode post the Plan on the Scope issue and move it to Delivering.
 3. **Arm the guard.** Check whether guards are live for the folder you deliver in (§ Mechanical guards, **Guards live or not**); that decides tripwire 6, who records the verdict, and the merge. Write `deliver` to `.spade/guard/$CLAUDE_CODE_SESSION_ID/mode` in that folder's session repository and remove it on every exit (halt, abort, merge).
 4. **Fix the base.** Record the exact base commit SHA the review range will start from.
-5. **Build.** Deliver the tasks (§ Deliver), checking tripwire 6 as the diff takes shape.
-6. **Open the PR.** Refuse to open one when the project already has `autonomy.deliver.max_open_prs` (default 3) open Deliver PRs; halt instead. The PR body leads with the approach, the rejected forks and why each lost, and the calls the agent made on its own, then **Risk** (what could break and who would notice), **How to revert** (the revert or flag that undoes it), and **Protected paths** (touched categories, or `none`). Apply `/unslop` to the title and body.
+5. **Build.** Deliver the tasks (§ Deliver), checking tripwire 6 as the diff takes shape. On a lean Plan, also recheck the Plan signals; when one appears, write the full Plan and run the review before code before going on.
+6. **Open the PR.** Refuse to open one when the project already has `autonomy.deliver.max_open_prs` (default 3) open Deliver PRs; halt instead. The PR body leads with the approach, the rejected forks and why each lost, and the calls the agent made on its own, then **Risk** (what could break and who would notice), **How to revert** (the revert or flag that undoes it), and **Protected paths** (touched categories, or `none`). Apply `/unslop` to the title and body. With no remote to open it against, say so and show the full PR body you would use.
 7. **CodeRabbit, if present.** Wait for one CodeRabbit pass (at most 10 minutes). Apply only small local fixes that do not add files or touch dependencies, permissions, security-sensitive paths, or agent-behaviour files; leave everything else on the PR. CodeRabbit never replaces the Delivery Review.
 8. **Checks and Delivery Review.** Resolve the final head SHA, run the project's checks, and run `/spade-review` in Delivery Review mode on exactly base..head.
 9. **Evaluate.** Run `/spade-evaluate` on the reviewed head; it writes the evaluation and finding dispositions into the PR body.
