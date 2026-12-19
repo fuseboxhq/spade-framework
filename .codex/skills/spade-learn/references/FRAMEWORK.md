@@ -88,7 +88,8 @@ Under Deliver, the full Plan above and the review before code are kept for work 
 - the human asked for a Plan (`--plan`, or "plan it first");
 - the change touches a category in § Security-sensitive path surface;
 - it adds a dependency, or touches a schema, migration, or data layer;
-- it changes a public interface or a contract another system relies on;
+- it breaks or removes a public interface, or changes a contract another system relies on;
+- it changes how messages are retried, ordered, or delivered (queues, webhooks, idempotency);
 - it needs more than one PR, or is likely to pass half of `autonomy.size_ceiling`.
 
 With no signal, Deliver writes a lean Plan instead and goes straight to code:
@@ -97,7 +98,7 @@ With no signal, Deliver writes a lean Plan instead and goes straight to code:
 # Plan: <Scope title>
 
 Scope: <link or path>
-Approved by Deliver auto-approval, <date> (lean: no Plan signal; checked <signals>). Architecture: <no conflict, or the conflict>.
+Approved by Deliver auto-approval, <date> (lean: no Plan signal; checked <signals>). Architecture: no conflict.
 
 ## Acceptance criteria
 <copied from the Scope>
@@ -108,6 +109,7 @@ Approved by Deliver auto-approval, <date> (lean: no Plan signal; checked <signal
 ## Halts
 ```
 
+A conflict with ARCHITECTURE.md or ANTI-PATTERNS.md is tripwire 3 and halts; a lean Plan never records one.
 The lean Plan drops Approach, Risks, and Bundles; the approach, the rejected forks, and the risks go in the PR body, which carries them anyway (§ The Deliver level, step 6).
 Signals keep being checked while the diff grows: when one appears mid-build, stop, write the full Plan, and run the review before code before carrying on.
 
@@ -203,7 +205,7 @@ The level comes from a flag (`--deliver`, `--plan`, `--scope`, `--stub`), else `
 
 | Level | Travels | Halts |
 |---|---|---|
-| Deliver | Scope, Plan, review, code, PR, checks, Delivery Review, Evaluate | before merge under `human`; merges under `on-green` with guards live, or on the human's go-ahead |
+| Deliver | Scope, Plan (lean, or full with its review when a Plan signal is present), code, PR, checks, Delivery Review, Evaluate | before merge under `human`; merges under `on-green` with guards live, or on the human's go-ahead |
 | Plan | Scope, Plan, review | at the Approve gate |
 | Scope | Scope | after the Scope is locked |
 | Stub | a title and one-line placeholder | immediately |
@@ -248,7 +250,7 @@ Everything above still applies; this is what it adds.
 3. **Arm the guard.** Check whether guards are live for the folder you deliver in (§ Mechanical guards, **Guards live or not**); that decides tripwire 6, who records the verdict, and the merge. Write `deliver` to `.spade/guard/$CLAUDE_CODE_SESSION_ID/mode` in that folder's session repository and remove it on every exit (halt, abort, merge).
 4. **Fix the base.** Record the exact base commit SHA the review range will start from.
 5. **Build.** Deliver the tasks (§ Deliver), checking tripwire 6 as the diff takes shape. On a lean Plan, also recheck the Plan signals; when one appears, write the full Plan and run the review before code before going on.
-6. **Open the PR.** Refuse to open one when the project already has `autonomy.deliver.max_open_prs` (default 3) open Deliver PRs; halt instead. The PR body leads with the approach, the rejected forks and why each lost, and the calls the agent made on its own, then **Risk** (what could break and who would notice), **How to revert** (the revert or flag that undoes it), and **Protected paths** (touched categories, or `none`). Apply `/unslop` to the title and body. With no remote to open it against, say so and show the full PR body you would use.
+6. **Open the PR.** Refuse to open one when the project already has `autonomy.deliver.max_open_prs` (default 3) open Deliver PRs; halt instead. The PR body leads with the approach, the rejected forks and why each lost, and the calls the agent made on its own, then **Risk** (what could break and who would notice), **How to revert** (the revert or flag that undoes it), and **Protected paths** (touched categories, or `none`). Apply `/unslop` to the title and body. With no remote to open it against, say so, and put the full PR body you would use in the run summary under **Changed**.
 7. **CodeRabbit, if present.** Wait for one CodeRabbit pass (at most 10 minutes). Apply only small local fixes that do not add files or touch dependencies, permissions, security-sensitive paths, or agent-behaviour files; leave everything else on the PR. CodeRabbit never replaces the Delivery Review.
 8. **Checks and Delivery Review.** Resolve the final head SHA, run the project's checks, and run `/spade-review` in Delivery Review mode on exactly base..head.
 9. **Evaluate.** Run `/spade-evaluate` on the reviewed head; it writes the evaluation and finding dispositions into the PR body.

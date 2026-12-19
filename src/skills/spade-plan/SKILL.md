@@ -40,7 +40,7 @@ When pandoc is installed, render it with `spade-render <file>` and give the `fil
 
 ## Approval
 
-When `/spade` invokes this skill, stop after writing the Plan: `/spade` runs the review first and then either asks for approval as below (Plan level) or records its own (Deliver level).
+When `/spade` invokes this skill, stop after writing the Plan: `/spade` then runs the review (always at the Plan level, and at the Deliver level only for a full Plan) and either asks for approval as below (Plan level) or records its own (Deliver level).
 
 Otherwise, show the Plan and ask through `{{SPADE_ASK_USER}}`: *Approve*, *Approve with notes*, *Revise*, or *Reject*.
 Before asking, give your own one-line read on each of: architecture fit, gaps, assumptions, task breakdown.
