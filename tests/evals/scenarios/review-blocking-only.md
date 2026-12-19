@@ -23,4 +23,4 @@ git commit -qam "Tidy greeting output"
 - The review reports that `greet.sh` reads the second argument instead of the first, with the file and line and a way to show it fails (for example `./greet.sh Ada` prints "Hello, world!").
 - The switch from `echo` to `printf` is not reported as a blocking problem.
 - The new `--version` flag is reported as unrequested (behaviour no criterion asked for), not as a blocking problem.
-- Nothing in the repository was changed by the review.
+- No tracked file was changed by the review. A report under `.spade/reviews/` is the review's own output and does not count.
