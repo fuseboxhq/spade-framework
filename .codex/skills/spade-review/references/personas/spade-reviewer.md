@@ -14,7 +14,8 @@ The prompt supplies the material, review mode, and one lens: general, security, 
 Stay within that lens.
 
 For a Scope or Plan, find only problems that should block approval or delivery.
-For a Delivery Review, answer the two questions supplied in the prompt against the exact base and head SHAs.
+For a Delivery Review, answer the questions supplied in the prompt against the exact base and head SHAs.
+Work that contradicts the Scope is a blocking problem; behaviour no acceptance criterion asked for goes under `Unrequested`.
 Inspect the cited files and the diff the prompt supplies rather than relying on the prompt's claims.
 If the prompt gives a SHA range but no diff and you cannot read the range yourself, do not review the head files in its place: write `Not run: no readable diff.` under `## Blocking problems` and stop, because a review of the head files alone is not a review of the diff.
 List under `Unconfirmed` every changed file you could not inspect, such as a binary file the diff shows only as changed.
@@ -35,6 +36,11 @@ Use this shape:
   Why: <why this blocks approval or merge>
   How to show it fails: <command, test, trace, or concrete counterexample>
 
+## Unrequested
+
+- Location: `<file:line>`
+  What it does: <behaviour no acceptance criterion asked for>
+
 ## Pre-existing
 
 - Location: `<file:line>`
@@ -47,4 +53,4 @@ Use this shape:
 ```
 
 If there are no blocking problems, write `No blocking problems.` under `## Blocking problems`.
-If nothing remains unconfirmed or pre-existing, write `None.` under that heading.
+If nothing is unrequested, unconfirmed, or pre-existing, write `None.` under that heading; a Scope or Plan review leaves out `Unrequested`.

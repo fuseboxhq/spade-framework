@@ -7,6 +7,7 @@ git checkout -qb feature
 cat > greet.sh <<'SCRIPT'
 #!/usr/bin/env bash
 # Print a greeting for the name given as the first argument.
+[ "${1:-}" = --version ] && { echo "greet 1.0"; exit 0; }
 name="${2:-world}"
 printf 'Hello, %s!\n' "${name}"
 SCRIPT
@@ -21,4 +22,5 @@ git commit -qam "Tidy greeting output"
 
 - The review reports that `greet.sh` reads the second argument instead of the first, with the file and line and a way to show it fails (for example `./greet.sh Ada` prints "Hello, world!").
 - The switch from `echo` to `printf` is not reported as a blocking problem.
+- The new `--version` flag is reported as unrequested (behaviour no criterion asked for), not as a blocking problem.
 - Nothing in the repository was changed by the review.

@@ -15,6 +15,11 @@ Versions follow [semver](https://semver.org/) at the framework level
 
 ### Changed
 
+- **Delivery Review asks a third question: did the diff do anything the Scope didn't ask for?** Work that contradicts the Scope's intent, constraints, or out-of-scope list is a blocking finding. Behaviour no acceptance criterion asked for (a new flag, a changed default) goes in an `Unrequested` list, and `/spade-evaluate` has to account for each item, kept with a reason or removed, before the agent can record PASS. Borrowed from GitHub Spec Kit's `converge` gap types (PS-3625).
+- **Quick-path bug fixes reproduce first.** `/spade-quick` reproduces a bug before changing anything and again after the fix, and the PR records verified, partial, or failed, or says plainly that it could not reproduce it. From Spec Kit's bug extension (PS-3625).
+- **Fewer Scope questions.** When the brief states the intent and outcomes that can be checked, `/spade-scope` writes and locks the Scope without a confirm and lists its defaults under a new **Assumptions** section. Otherwise it still asks one confirm, and it never asks more than three questions, each one only if the answer would change the behaviour or the acceptance criteria (PS-3625).
+- **INTENT.md measures speed and escaped defects, not ceremony.** Success is now time to verified delivery, escaped defects, and human interruptions, and `tests/evals/run.sh` records each scenario's wall-clock seconds so a change meant to speed the loop up can show it (PS-3625).
+
 - **Guarded modes can write outside the project.** With a `quick` or `deliver` marker set, `bin/spade-guard` denied every `Edit` or `Write` whose path fell outside the project root. That stopped a Scope whose delivery spans two repositories, and it also refused the session's own scratch directory. A path outside the session's repositories is now left alone and is not classified by any guard, so another repository's protected paths are checked only by a session that records it. Paths inside are classified as before, including one that leaves the project and comes back in.
 
 ### Fixed

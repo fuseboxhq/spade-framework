@@ -36,8 +36,9 @@ It has an intent (outcome, not activity), acceptance criteria that can each be c
 The acceptance criteria are the finish line: Deliver runs until they are met with evidence.
 
 Scope authoring is draft-first.
-When the brief already carries the intent, the agent drafts the whole Scope and asks one confirm (lock or edit).
-It probes only the fields the brief left open.
+When the brief states the intent and outcomes that can be checked, the agent writes the Scope and locks it without a confirm, listing any defaults it chose under **Assumptions** so the human can correct them.
+When the brief leaves the intent or the finish line unclear, the agent drafts the whole Scope and asks one confirm (lock or edit).
+It asks at most three questions, and only ones whose answer would change the behaviour or the acceptance criteria; everything else becomes a stated assumption.
 A Scope is nailed when every required field is filled and every acceptance criterion is individually verifiable; higher autonomy never lowers that bar.
 
 The agent may improve structure (criteria wording, edge cases, constraints) without asking.
@@ -116,9 +117,10 @@ It records one row per acceptance criterion:
 
 External-state and human-only criteria (a stakeholder sign-off, a production metric) stay unconfirmed until their owner confirms them.
 Findings from the Delivery Review feed the verdict.
+Each unrequested item from the Delivery Review gets one line under the table: kept, with the reason it belongs in this change, or removed, with the commit.
 
 The verdict is PASS, PARTIAL, or FAIL.
-The agent records it itself when guards are live (§ Mechanical guards), every row is met with fresh evidence on the reviewed head, and the Delivery Review has no open blocking finding: every finding has a disposition, none is escalated, every contest cites evidence, and no lens is `not run` (§ Review).
+The agent records it itself when guards are live (§ Mechanical guards), every row is met with fresh evidence on the reviewed head, every unrequested item is accounted for, and the Delivery Review has no open blocking finding: every finding has a disposition, none is escalated, every contest cites evidence, and no lens is `not run` (§ Review).
 Otherwise the agent recommends a verdict and the human records it.
 Whoever records PASS moves the Scope to Done; PARTIAL, FAIL, or any unconfirmed row leaves it in Evaluating.
 
@@ -271,7 +273,11 @@ Severity changes only through a contest with evidence.
 A reviewer that fails twice is reported as `not run`, which never counts as a clean review.
 An escalated finding, an evidence-free contest, or a `not run` lens blocks an agent-recorded PASS.
 
-**Delivery Review** reviews a fixed commit range, base..head, against two questions: does the diff meet every acceptance criterion, and does it meet the repository's own standards (ARCHITECTURE.md, PATTERNS.md, ANTI-PATTERNS.md, existing conventions, checks).
+**Delivery Review** reviews a fixed commit range, base..head, against three questions: does the diff meet every acceptance criterion, does it meet the repository's own standards (ARCHITECTURE.md, PATTERNS.md, ANTI-PATTERNS.md, existing conventions, checks), and does it do anything the Scope did not ask for.
+The third question has two answers.
+Work that contradicts the Scope (its intent, a constraint, or its out-of-scope list) is a blocking finding.
+Behaviour no acceptance criterion asked for (a new flag, an extra endpoint, a changed default) is listed as **unrequested**; it does not block on its own, but Evaluate has to account for it.
+Refactors, tests, and docs that serve a criterion are not unrequested.
 Record the base and head SHAs with the report.
 A later commit makes the review stale.
 An uncommitted working tree gets a provisional review that cannot support PASS.
