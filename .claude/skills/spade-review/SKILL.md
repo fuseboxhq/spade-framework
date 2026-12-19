@@ -24,7 +24,7 @@ Ask the three questions from `references/FRAMEWORK.md` § Review:
 
 1. Does the diff meet every acceptance criterion?
 2. Does the diff meet the repository's own standards, including its architecture, patterns, anti-patterns, conventions, and checks?
-3. Does the diff do anything the Scope did not ask for? Work that contradicts the Scope's intent, constraints, or out-of-scope list is a blocking finding; behaviour no criterion asked for goes in the report's `Unrequested` list.
+3. Does the diff do anything the Scope did not ask for? Work that contradicts something the Scope states (its intent, a constraint, or an out-of-scope item) is a blocking finding; behaviour no criterion asked for goes only in the report's `Unrequested` list, not under blocking problems.
 
 An uncommitted working tree can receive only a provisional review and cannot support PASS.
 A commit after the review makes the report stale.

@@ -276,7 +276,7 @@ An escalated finding, an evidence-free contest, or a `not run` lens blocks an ag
 **Delivery Review** reviews a fixed commit range, base..head, against three questions: does the diff meet every acceptance criterion, does it meet the repository's own standards (ARCHITECTURE.md, PATTERNS.md, ANTI-PATTERNS.md, existing conventions, checks), and does it do anything the Scope did not ask for.
 The third question has two answers.
 Work that contradicts the Scope (its intent, a constraint, or its out-of-scope list) is a blocking finding.
-Behaviour no acceptance criterion asked for (a new flag, an extra endpoint, a changed default) is listed as **unrequested**; it does not block on its own, but Evaluate has to account for it.
+Behaviour no acceptance criterion asked for (a new flag, an extra endpoint, a changed default) is listed as **unrequested** and never as a blocking finding, unless it contradicts something the Scope actually states; Evaluate has to account for it.
 Refactors, tests, and docs that serve a criterion are not unrequested.
 Record the base and head SHAs with the report.
 A later commit makes the review stale.
