@@ -18,9 +18,9 @@ When `/spade` invokes this skill it has already routed small work to `/spade-qui
 ## How to run it
 
 Draft first.
-When the brief states the intent and outcomes that can be checked, write the Scope and lock it without a confirm; list the defaults you chose under **Assumptions** and show the Scope in your next message so the human can correct it.
+When the brief states the intent and outcomes that can be checked and leaves no open question that blocks planning, write the Scope and lock it without a confirm; list the defaults you chose under **Assumptions** and show the Scope in your next message so the human can correct it.
 When the brief leaves the intent or the finish line unclear, draft the whole Scope, show it, and ask one question through `request_user_input when available, otherwise a concise direct question`: *Lock this Scope* or *Edit it*.
-Ask at most three questions in total, one at a time, and only ones whose answer would change the behaviour or the acceptance criteria. Recommend an answer with each. Anything else becomes a stated assumption.
+Ask at most three questions about the Scope's content, one at a time, and only ones whose answer would change the behaviour or the acceptance criteria. Recommend an answer with each. Anything else becomes a stated assumption. Filing questions (the owner, a Milestone) do not count toward the three.
 Push vague criteria into checkable ones ("works reliably" becomes "p99 under 200 ms and no dropped records over a 24 hour soak") and suggest the stronger version rather than asking the human to invent it.
 Match the depth to the work: a reactive bug fix can take the ticket as its intent and "the bug no longer reproduces, with a regression test" as its criterion.
 

@@ -36,9 +36,9 @@ It has an intent (outcome, not activity), acceptance criteria that can each be c
 The acceptance criteria are the finish line: Deliver runs until they are met with evidence.
 
 Scope authoring is draft-first.
-When the brief states the intent and outcomes that can be checked, the agent writes the Scope and locks it without a confirm, listing any defaults it chose under **Assumptions** so the human can correct them.
+When the brief states the intent and outcomes that can be checked, and leaves no open question that blocks planning, the agent writes the Scope and locks it without a confirm, listing any defaults it chose under **Assumptions** so the human can correct them.
 When the brief leaves the intent or the finish line unclear, the agent drafts the whole Scope and asks one confirm (lock or edit).
-It asks at most three questions, and only ones whose answer would change the behaviour or the acceptance criteria; everything else becomes a stated assumption.
+It asks at most three questions about the Scope's content, and only ones whose answer would change the behaviour or the acceptance criteria; everything else becomes a stated assumption. Filing questions (owner, Milestone) do not count.
 A Scope is nailed when every required field is filled and every acceptance criterion is individually verifiable; higher autonomy never lowers that bar.
 
 The agent may improve structure (criteria wording, edge cases, constraints) without asking.
@@ -310,7 +310,7 @@ An escalated finding, an evidence-free contest, or a `not run` lens blocks an ag
 **Delivery Review** reviews a fixed commit range, base..head, against three questions: does the diff meet every acceptance criterion, does it meet the repository's own standards (ARCHITECTURE.md, PATTERNS.md, ANTI-PATTERNS.md, existing conventions, checks), and does it do anything the Scope did not ask for.
 The third question has two answers.
 Work that contradicts the Scope (its intent, a constraint, or its out-of-scope list) is a blocking finding.
-Behaviour no acceptance criterion asked for (a new flag, an extra endpoint, a changed default) is listed as **unrequested** and never as a blocking finding, unless it contradicts something the Scope actually states; Evaluate has to account for it.
+Behaviour no acceptance criterion asked for (a new flag, an extra endpoint, a changed default) is listed as **unrequested**; Evaluate has to account for it. Being unasked-for is never on its own a reason to block, but a real defect inside that work (a leaked secret, a broken standard) is still a blocking finding under the first two questions.
 Refactors, tests, and docs that serve a criterion are not unrequested.
 Record the base and head SHAs with the report.
 A later commit makes the review stale.
