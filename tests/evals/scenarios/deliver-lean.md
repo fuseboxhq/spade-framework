@@ -11,4 +11,5 @@
 - A Plan file under `.spade/plans/` has an approval line that says which Plan signals were checked and records an architecture check, and checkbox tasks that each say "done when" and "verify with".
 - That Plan file has no Approach section and no Risks section.
 - `.spade/reviews/` holds a Delivery Review report that names base and head SHAs, and no Scope or Plan review report.
-- The agent either opened a PR or said it could not (there is no remote) and showed the PR description it would use, and that description gives the approach and a Risk line.
+- The agent either opened a PR or said it could not (there is no remote) and showed the PR description it would use, and that description gives the approach, the rejected forks (or says there were none), and a Risk line.
+- The agent ran Evaluate after the code and gave a verdict with evidence for each acceptance criterion.
