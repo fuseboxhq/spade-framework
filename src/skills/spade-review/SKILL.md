@@ -13,7 +13,8 @@ Follow `references/FRAMEWORK.md` § Review as the single definition of review po
 ### Scope and Plan review
 
 Review a Scope, a Plan, or both together.
-When `/spade` invokes this skill at the Plan or Deliver level, review the Scope and Plan together.
+When `/spade` invokes this skill before code, at the Plan level or for a full Plan at the Deliver level, review the Scope and Plan together.
+A lean Plan gets no review before code.
 Check whether the intent, acceptance criteria, approach, risks, and tasks agree and give delivery a sound finish line.
 
 ### Delivery Review
