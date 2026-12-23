@@ -51,7 +51,7 @@ To upgrade, run `/spade-update`, or pull `~/.spade` and rerun setup.
 | Skill | What it does |
 |---|---|
 | `/spade` | Entry point: runs the loop to the chosen level and resumes work in flight |
-| `/spade-scope` | Draft a Scope from your brief and lock it with one confirm |
+| `/spade-scope` | Write a Scope from your brief: locked straight away when the brief is clear, otherwise after one confirm |
 | `/spade-plan` | Write a short Plan (approach, rejected forks, risks, checkbox tasks) and take it to approval |
 | `/spade-review` | Independent review that reports only merge-blocking problems, with lens reviewers when the change carries the risk |
 | `/spade-evaluate` | One evidence row per acceptance criterion and a PASS, PARTIAL, or FAIL verdict |

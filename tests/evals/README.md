@@ -10,8 +10,10 @@ They cost model tokens, so they run by hand, not in CI.
 ./tests/evals/run.sh plan-level             # one scenario
 ```
 
-Results (the agent's final message, the repository state, and the grade) land in `tests/evals/results/<timestamp>/`, which is gitignored.
+Results (the agent's final message, the repository state, the grade, and the agent's wall-clock `seconds`) land in `tests/evals/results/<timestamp>/`, which is gitignored.
+Seconds are the before/after number for a change meant to make the loop faster; one run is noisy, so compare a few.
 The runner uses a scratch `CLAUDE_CONFIG_DIR` holding only this checkout's skills and agents, so skills installed in `~/.claude` do not leak in; it reuses your sign-in by symlinking `~/.claude/.credentials.json` (override with `CLAUDE_CREDENTIALS`) and deletes the scratch directory afterwards.
+If that file has gone stale (sign-in on macOS lives in the Keychain), export `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` before running.
 
 ## Scenarios
 

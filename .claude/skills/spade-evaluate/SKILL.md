@@ -27,7 +27,8 @@ FAIL means the quick path was misused: say which line it crossed and recommend t
 2. Resolve the reviewed head SHA. Make sure a Delivery Review exists for exactly base..head; if it is missing or tied to another head, run `/spade-review` in Delivery Review mode.
 3. For each acceptance criterion, gather evidence against that head: run the command the Plan names under "verify with", read the code, or drive the product for anything with a UI (the project's verification skill, if it has one, is the right tool). Record the command and its result, or the file and line, or what you looked at.
 4. Mark each row met, not met, or unconfirmed. Unconfirmed says where you looked. A criterion that depends on external state (a production metric, a stakeholder sign-off) stays unconfirmed until an authoritative source or the human confirms it.
-5. Decide the verdict from the rows and the open blocking findings in the Delivery Review.
+5. Account for each item in the Delivery Review's `Unrequested` list: kept, with the reason it belongs in this change, or removed, with the commit (which makes the review stale, so rerun it).
+6. Decide the verdict from the rows, the unrequested items, and the open blocking findings in the Delivery Review.
 
 ```markdown
 ## Evaluation: <Scope title>
@@ -38,6 +39,8 @@ Reviewed head: <sha> (Delivery Review: <report path>, <n> blocking findings open
 |---|---|---|---|
 | 1 | <criterion as written> | <command and result, file:line, or what was checked> | met / not met / unconfirmed (where you looked) |
 
+**Unrequested:** <each item: kept - reason, or removed - commit; or "none">
+
 **Verdict:** PASS | PARTIAL | FAIL - <one line why>
 **Recorded by:** agent | <human name>
 **Needed to pass:** <only when not PASS>
@@ -47,7 +50,7 @@ Apply `/unslop` to the prose, not to commands, SHAs, or the table values.
 
 ## Recording the verdict
 
-Record the verdict yourself only when guards are live for the PR's working folder (`references/FRAMEWORK.md` § Mechanical guards, Guards live or not), every row is met with evidence fresh on the reviewed head, and no blocking review finding is open.
+Record the verdict yourself only when guards are live for the PR's working folder (`references/FRAMEWORK.md` § Mechanical guards, Guards live or not), every row is met with evidence fresh on the reviewed head, every unrequested item is accounted for, and no blocking review finding is open.
 Open includes a finding with no disposition, an escalated finding, a contest that cites no evidence, and any lens the report lists as `not run` (`references/FRAMEWORK.md` § Review).
 A row may not read met where the Delivery Review answered that criterion "not met", unless the finding behind it carries a fixed or contested disposition.
 When you record it and the work has a PR, write `.spade/guard/reviewed-head-<pr>` through `Bash` as one line, `<reviewed head sha> <VERDICT>`, in the session repository for the PR's working folder, so the merge guard can check it (`references/FRAMEWORK.md` § Mechanical guards).

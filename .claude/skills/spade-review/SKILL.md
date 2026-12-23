@@ -20,10 +20,11 @@ Check whether the intent, acceptance criteria, approach, risks, and tasks agree 
 
 Resolve and record exact base and head commit SHAs before dispatch.
 Give every reviewer the same fixed `base..head` range.
-Ask the two questions from `references/FRAMEWORK.md` § Review:
+Ask the three questions from `references/FRAMEWORK.md` § Review:
 
 1. Does the diff meet every acceptance criterion?
 2. Does the diff meet the repository's own standards, including its architecture, patterns, anti-patterns, conventions, and checks?
+3. Does the diff do anything the Scope did not ask for? Work that contradicts something the Scope states (its intent, a constraint, or an out-of-scope item) is a blocking finding; behaviour no criterion asked for goes in the report's `Unrequested` list, and being unasked-for is never on its own a blocking problem. A real defect inside that work still blocks under question 1 or 2.
 
 An uncommitted working tree can receive only a provisional review and cannot support PASS.
 A commit after the review makes the report stale.
@@ -56,7 +57,7 @@ Include:
 - relevant project context and repository paths;
 - the exact base and head SHAs for Delivery Review;
 - for Delivery Review, the diff itself: the output of `git diff <base>..<head>`, or for a large range the changed-file list and each file's diff, because a reviewer with read-only file tools cannot resolve a SHA range;
-- the two Delivery Review questions when that mode applies;
+- the three Delivery Review questions when that mode applies;
 - relevant constraints from `ARCHITECTURE.md`, `PATTERNS.md`, and `ANTI-PATTERNS.md`, or instructions to read those files;
 - the required output contract below.
 
@@ -71,6 +72,7 @@ Every blocking finding must include:
 - why it is wrong;
 - how to show it fails.
 
+In Delivery Review, behaviour no acceptance criterion asked for goes in a separate `Unrequested` list, each with its location and what it does; refactors, tests, and docs that serve a criterion stay out of it.
 Suspicions that the reviewer could not prove belong in a separate `Unconfirmed` list.
 Every unconfirmed item says where the reviewer looked.
 Style preferences and nits stay out.
@@ -99,6 +101,6 @@ An escalated finding, or a contest without cited evidence, blocks an agent-recor
 Save the complete report under `.spade/reviews/` with a clear name.
 For Delivery Review, include the base and head SHAs in the saved report.
 
-Present the accepted blocking findings first with their dispositions, then any `not run` lens, pre-existing items with their Leads, and unconfirmed items.
+Present the accepted blocking findings first with their dispositions, then any `not run` lens, unrequested items, pre-existing items with their Leads, and unconfirmed items.
 Say plainly when no blocking problems survive verification.
 Apply `/unslop` to report prose without changing locations, commands, evidence, or SHAs.

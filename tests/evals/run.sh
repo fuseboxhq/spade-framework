@@ -67,7 +67,7 @@ evidence() {
 
 run_scenario() {
     # Arguments: scenario name. Runs, grades, and records one scenario; returns 1 on FAIL.
-    local name="$1" file="$EVALS/scenarios/$1.md" scratch out verdict
+    local name="$1" file="$EVALS/scenarios/$1.md" scratch out verdict started
     [ -f "$file" ] || { echo "evals: no scenario $name" >&2; return 2; }
     scratch=$(mktemp -d "${TMPDIR:-/tmp}/spade-eval.XXXXXX")
     chmod 700 "$scratch"
@@ -79,8 +79,10 @@ run_scenario() {
     build_repo "$scratch/repo"
     (cd "$scratch/repo" && git config user.name eval && git config user.email eval@example.com && bash -c "$(setup_script "$file")")
 
+    started=$(date +%s)
     (cd "$scratch/repo" && CLAUDE_CONFIG_DIR="$scratch/config" claude -p "$(section "$file" Prompt)" \
         --dangerously-skip-permissions --output-format text > "$out/transcript.md" 2>&1) || true
+    echo $(( $(date +%s) - started )) > "$out/seconds"
     evidence "$scratch/repo" > "$out/evidence.md"
 
     CLAUDE_CONFIG_DIR="$scratch/config" claude -p --output-format text > "$out/grade.md" 2>&1 <<EOF || true
@@ -98,7 +100,7 @@ $(cat "$out/evidence.md")
 EOF
     rm -rf "$scratch"
     verdict=$(head -n 1 "$out/grade.md" | tr -d '[:space:]*')
-    echo "$verdict  $name"
+    echo "$verdict  $name  $(cat "$out/seconds")s"
     [ "$verdict" = PASS ]
 }
 
