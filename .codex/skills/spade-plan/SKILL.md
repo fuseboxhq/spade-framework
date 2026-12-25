@@ -35,6 +35,8 @@ Under `/spade --deliver` with no Plan signal (`references/FRAMEWORK.md` § Plan 
 
 If the Plan exceeds `autonomy.size_ceiling` in `.spade/config` (default 7 tasks or 12 changed files), say so; under `/spade` that is a tripwire.
 
+When the Plan replaces an earlier one, keep that one's Halts, ticked tasks, and any appended evaluation.
+
 Apply `/unslop` to the prose, then write the file to `.spade/plans/<scope-key>.md`, where `<scope-key>` is the tracker id or the local Scope slug, and move the Scope to Approval (issue status, or `status: approval` in a local Scope file).
 When pandoc is installed, render it with `spade-render <file>` and give the `file://` link.
 
