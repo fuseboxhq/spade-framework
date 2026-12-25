@@ -42,8 +42,8 @@ If the work is quick-sized, hand it to `/spade-quick` and stop.
 
 - **Stub.** Create the work item with a title and a one-line placeholder (a Linear issue, or a stub Scope file in `local` mode), then stop.
 - **Scope.** Run `/spade-scope` and stop when the Scope is locked.
-- **Plan.** Run `/spade-scope`, then `/spade-plan` (under `/spade` it writes the Plan and stops), then `/spade-review` on the Scope and Plan together. Then ask for approval the way `/spade-plan` describes under Approval, with the review result in front of the human, and stop.
-- **Deliver.** Follow `references/FRAMEWORK.md` § The Deliver level step by step. `/spade-plan` writes the Plan and stops; you record the approval. The PR body carries **Risk** and **How to revert**, and after Evaluate the evaluation and finding dispositions; an on-green merge uses that body as the squash message.
+- **Plan.** Run `/spade-scope`, then `/spade-plan` (under `/spade` it writes the Plan and stops), then `/spade-review` on the Scope and Plan together. Wait for the review to finish, then ask for approval the way `/spade-plan` describes under Approval, with the review result in front of the human, and stop.
+- **Deliver.** Follow `references/FRAMEWORK.md` § The Deliver level step by step. Check the Plan signals (`references/FRAMEWORK.md` § Plan signals and the lean Plan) once the Scope is locked: with one, `/spade-plan` writes the full Plan and `/spade-review` reviews it before code; with none, `/spade-plan` writes the lean Plan and you go straight to code. Either way `/spade-plan` stops after writing and you record the approval. The lean path saves the time before code only: the Delivery Review and Evaluate run on every Deliver run, even a tiny one with no PR (review the branch against its base). The PR body carries **Risk** and **How to revert**, and after Evaluate the evaluation and finding dispositions; an on-green merge uses that body as the squash message.
 
 Keep the Scope's status current as the run moves (Scoped, Planning, Approval, Delivering, Evaluating, Done): the issue status in `linear` mode, the `status:` frontmatter of the Scope file in `local` mode, where Evaluating is committed before the Delivery Review and Done lands in a follow-up commit after the merge.
 
@@ -61,3 +61,4 @@ Under Deliver, remove `.spade/guard/$CLAUDE_CODE_SESSION_ID/mode` from the sessi
 ## 6. Finish
 
 End with the run summary (`references/FRAMEWORK.md` § Run summary), naming the level and where it stopped.
+Wait for any review or check you started, then write the summary as one message that opens with **Blocked on me**.

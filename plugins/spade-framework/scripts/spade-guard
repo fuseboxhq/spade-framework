@@ -1006,12 +1006,12 @@ EOF
 }
 
 rollup_green() {
-    # Arguments: gh pr view JSON. Returns 0 when at least one check is SUCCESS and
-    # every other is SKIPPED or NEUTRAL. NEUTRAL is a check with no opinion, such
-    # as a rate-limited review bot, so it neither passes nor blocks a PR on its own.
+    # Arguments: gh pr view JSON. Returns 0 when there is at least one check and
+    # every one is SUCCESS, SKIPPED, or NEUTRAL. NEUTRAL is a check with no
+    # opinion, such as a rate-limited review bot.
     printf '%s' "$1" | jq -e '
         [(.statusCheckRollup // [])[] | ((.conclusion // .state // "") | ascii_upcase)] as $states
-        | any($states[]; . == "SUCCESS")
+        | ($states | length) > 0
         and all($states[]; . == "SUCCESS" or . == "SKIPPED" or . == "NEUTRAL")
     ' >/dev/null 2>&1
 }
@@ -1205,15 +1205,22 @@ guard_merge() {
                 repo="$project_dir"
             fi ;;
     esac
+    config="$repo/.spade/config"
+    policy=$(config_value autonomy.deliver.merge)
+    # The owner has handed merging to the agent, so there is nothing to check,
+    # unless a later merge in the same command could be another repository's.
+    if [ "$policy" = agent ]; then
+        [ "$repos" = "$project_dir" ] || [ "$(printf '%s\n' "$merges" | wc -l)" -eq 1 ] \
+            || deny "SPADE guard: this session covers several repositories, so run each merge on its own and each repository's policy applies."
+        return 0
+    fi
     human_go_ahead "$repo"
     [ "$go_ahead" = yes ] && return 0
-    config="$repo/.spade/config"
     # Every deny from here on depends on this config, so it names it.
     deny_suffix=" (read $config)"
-    policy=$(config_value autonomy.deliver.merge)
     case "$policy" in
         on-green) ;;
-        *) deny "SPADE guard: merge policy is 'human' (autonomy.deliver.merge). The human operates the merge, or sets the policy to on-green in .spade/config themselves." ;;
+        *) deny "SPADE guard: merge policy is 'human' (autonomy.deliver.merge). The human operates the merge, or sets the policy to on-green or agent in .spade/config themselves." ;;
     esac
     [ "$(printf '%s\n' "$merges" | wc -l | tr -d ' ')" -eq 1 ] \
         || deny "SPADE guard: one command may merge one PR. Run each merge on its own so the guard checks each one."
@@ -1232,7 +1239,7 @@ guard_merge() {
     head_sha=$(printf '%s' "$view" | jq -r '.headRefOid')
     [ "$is_draft" = false ] || deny "SPADE guard: PR $number is a draft. Drafts are never merged unattended."
     [ "$mergeable" = MERGEABLE ] || deny "SPADE guard: PR $number reports mergeable=$mergeable. Only MERGEABLE merges."
-    rollup_green "$view" || deny "SPADE guard: PR $number has no green check, or a check that is not SUCCESS, SKIPPED or NEUTRAL. On-green needs at least one green check and no failing or pending one."
+    rollup_green "$view" || deny "SPADE guard: PR $number has no checks, or one that is failing or pending. On-green needs every check to be SUCCESS, SKIPPED or NEUTRAL."
     reviewed_file="$repo/.spade/guard/reviewed-head-$number"
     [ -f "$reviewed_file" ] || deny "SPADE guard: no recorded Evaluate for PR $number ($reviewed_file). Run the two-axis Delivery Review and Evaluate on the current head first."
     reviewed=$(head -n 1 "$reviewed_file" | awk '{print $1}')

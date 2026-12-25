@@ -11,15 +11,16 @@ With no config, work as `local` and suggest `/spade-onboard` once.
 # SPADE Scope
 
 Help the human write a Scope a Plan can be built and judged against (`references/FRAMEWORK.md` § Scope).
-Done means: the Scope is locked by the human and filed (a Linear issue in status Scoped, or `.spade/scopes/<slug>.md`), and every acceptance criterion can be checked by a command or a named piece of evidence.
+Done means: the Scope is locked (by the human, or straight from a clear brief as below) and filed (a Linear issue in status Scoped, or `.spade/scopes/<slug>.md`), and every acceptance criterion can be checked by a command or a named piece of evidence.
 
 When `/spade` invokes this skill it has already routed small work to `/spade-quick`; when invoked directly and the work is clearly quick-sized, say so and offer `/spade-quick`.
 
 ## How to run it
 
 Draft first.
-When the brief carries the intent, draft the whole Scope, show it, and ask one question through `request_user_input when available, otherwise a concise direct question`: *Lock this Scope* or *Edit it*.
-Ask about a field only when the brief left it genuinely open, one field at a time.
+When the brief states the intent and outcomes that can be checked and leaves no open question that blocks planning, write the Scope and lock it without a confirm; list the defaults you chose under **Assumptions** and show the Scope in your next message so the human can correct it.
+When the brief leaves the intent or the finish line unclear, draft the whole Scope, show it, and ask one question through `request_user_input when available, otherwise a concise direct question`: *Lock this Scope* or *Edit it*.
+Ask at most three questions about the Scope's content, one at a time, and only ones whose answer would change the behaviour or the acceptance criteria. Recommend an answer with each. Anything else becomes a stated assumption. Filing questions (the owner, a Milestone) do not count toward the three.
 Push vague criteria into checkable ones ("works reliably" becomes "p99 under 200 ms and no dropped records over a 24 hour soak") and suggest the stronger version rather than asking the human to invent it.
 Match the depth to the work: a reactive bug fix can take the ticket as its intent and "the bug no longer reproduces, with a regression test" as its criterion.
 
@@ -49,6 +50,9 @@ Rich references beat description: link the mockup, the failing test, the API spe
 
 ### Out of scope
 <What this deliberately does not cover.>
+
+### Assumptions
+<Defaults chosen where the brief was silent, when there are any.>
 
 ### Open questions
 <Only when some remain.>

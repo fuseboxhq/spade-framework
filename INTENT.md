@@ -36,13 +36,14 @@ Every delivered change traces from Scope through Plan, approval, PR, and Evaluat
 
 ## Success
 
-SPADE is working when every delivered piece of work can be traced back through
-scope → plan → approval → delivery → evaluation, and a developer can explain
-*why* the output looks the way it does. When the Approve gate genuinely
-catches bad plans rather than rubber-stamping them. When neither failure mode
-(all-manual, or unsupervised-slop) shows up in practice. And when each pass of
-the loop makes the next one stronger — captured learnings actually reach the
-next Plan.
+SPADE is working when it gets verified work out faster than a team would without it, and with fewer escaped defects.
+Watch three things.
+Time to verified delivery: from the brief to a PR whose acceptance criteria all have fresh evidence.
+Escaped defects: problems found after merge that Delivery Review or Evaluate should have caught.
+Human interruptions: how often a run stops for the human, and how many of those stops changed the outcome.
+A step that costs time and never changes an outcome is ceremony and should go.
+Traceability matters, but the record should fall out of the work (the Scope, the PR body, the evaluation), not be a phase of its own.
+Neither failure mode (all-manual, or unsupervised slop) should show up in practice, and each pass of the loop should make the next one stronger: captured learnings reach the next run.
 
 ## Non-goals
 

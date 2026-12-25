@@ -27,11 +27,14 @@ If the work grows past these lines mid-flight, stop before committing, say what 
    If guards are not live there (`references/FRAMEWORK.md` § Mechanical guards, Guards live or not), stay on the strict model: any protected category halts.
    A guard deny is a halt: show its reason and tell the human the change needs `/spade`.
    Remove the marker when the PR is open or the halt is reported.
-2. Make the change on `spade-quick/<issue-id>-<slug>` (or `spade-quick/<slug>`) in one commit.
+2. For a bug, reproduce the symptom before you change anything (a failing test, a command, or what you saw in the product), and keep that reproduction.
+   Then make the change on `spade-quick/<issue-id>-<slug>` (or `spade-quick/<slug>`) in one commit.
    Leave nearby code alone.
 3. Run the tests that cover the area.
+   For a bug, rerun the reproduction after the fix and set the verdict: **verified** when the symptom is gone and the tests pass, **partial** when the symptom is gone but something else broke or a check could not run, **failed** when it still reproduces. If you could not reproduce the bug at all, say so in the PR rather than claiming a verdict.
    For a visible change (UI, output, CLI text), check it in the running product and say what you looked at.
 4. Open the PR with the template, after the `/unslop` pass on its prose.
+   When there is no remote to open it against, say so, show the full PR description you would use, and remove the guard marker as you would once a PR is open.
 5. In `linear` mode, when there is an issue: add `spade:quick` and one `type:*` label (`bug`, `tweak`, `chore`, `docs`, `refactor`), post the PR link, and move it to In Review.
    Close it once the PR merges with green checks.
    A behavioural change without an issue gets one; a docs or comment fix does not need one.
@@ -49,6 +52,7 @@ If the work grows past these lines mid-flight, stop before committing, say what 
 
 ## Verification
 - [ ] `<test command>` passes
+- [ ] Bug only: reproduced before the fix with <how>; after the fix: <verified | partial | failed | could not reproduce - why>
 - [ ] Checked in the product: <what you looked at, or "not behavioural">
 
 ## Quick-path check
