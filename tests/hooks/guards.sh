@@ -711,6 +711,7 @@ check "PS-3283, on-green parent, its own merge ran gh in the parent" only_ran_in
 # A merge run from a human child still follows the child's policy.
 sed 's/merge: .*/merge: agent/' "$og/.spade/config" > "$og/.spade/config.new" && cp "$og/.spade/config" "$og/.spade/config.old" && mv "$og/.spade/config.new" "$og/.spade/config"
 expect_allow "agent parent, its own merge" "$(green_merge "$og" "gh pr merge 41 --squash")"
+expect_allow "agent parent, a merge aimed at another repository" "$(green_merge "$og" "gh pr merge 42 --squash -R other/repo")"
 expect_deny_reason "agent parent, human child on its own" "merge policy is 'human'" "$(green_merge "$og" "cd legacy && gh pr merge 41 $pin")"
 mv "$og/.spade/config.old" "$og/.spade/config"
 
