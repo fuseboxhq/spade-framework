@@ -11,7 +11,7 @@ With no config, work as `local`.
 # SPADE Evaluate
 
 Judge the delivered head against the Scope, not against the Plan or the agent's own account of the work (`references/FRAMEWORK.md` § Evaluate).
-Done means: an evaluation with one evidence row per acceptance criterion and a verdict, recorded by you when guards are live and every row is met with fresh evidence, otherwise recommended to the human and recorded by them.
+Done means: an evaluation with one evidence row per acceptance criterion and a verdict, recorded by you when guards are live or the merge policy is `agent` and every row is met with fresh evidence, otherwise recommended to the human and recorded by them.
 
 ## Quick-path items
 
@@ -50,7 +50,7 @@ Apply `/unslop` to the prose, not to commands, SHAs, or the table values.
 
 ## Recording the verdict
 
-Record the verdict yourself only when guards are live for the PR's working folder (`references/FRAMEWORK.md` § Mechanical guards, Guards live or not), every row is met with evidence fresh on the reviewed head, every unrequested item is accounted for, and no blocking review finding is open.
+Record the verdict yourself only when guards are live for the PR's working folder (`references/FRAMEWORK.md` § Mechanical guards, Guards live or not) or `autonomy.deliver.merge` is `agent`, every row is met with evidence fresh on the reviewed head, every unrequested item is accounted for, and no blocking review finding is open.
 Open includes a finding with no disposition, an escalated finding, a contest that cites no evidence, and any lens the report lists as `not run` (`references/FRAMEWORK.md` § Review).
 A row may not read met where the Delivery Review answered that criterion "not met", unless the finding behind it carries a fixed or contested disposition.
 When you record it and the work has a PR, write `.spade/guard/reviewed-head-<pr>` through `exec_command` as one line, `<reviewed head sha> <VERDICT>`, in the session repository for the PR's working folder, so the merge guard can check it (`references/FRAMEWORK.md` § Mechanical guards).

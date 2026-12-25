@@ -15,7 +15,7 @@ Versions follow [semver](https://semver.org/) at the framework level
 
 ### Changed
 
-- **`merge: agent` hands merging to the agent.** With `autonomy.deliver.merge: agent` in `.spade/config`, `bin/spade-guard` leaves the agent's merge commands alone: no pin, recorded verdict, or human-merge path to satisfy. The Delivery Review and Evaluate still run. `human` is still the default (PS-3626).
+- **`merge: agent` hands merging to the agent.** With `autonomy.deliver.merge: agent` in `.spade/config`, `bin/spade-guard` leaves the agent's merge commands alone: no pin, recorded verdict, or human-merge path to satisfy, including for merges aimed at another repository. The Delivery Review and Evaluate still run, and the agent records the verdict. `human` is still the default (PS-3626).
 - **Neutral checks no longer block an on-green merge.** A review bot that reports NEUTRAL when it is rate-limited used to hold every PR until a human merged it. `bin/spade-guard` now accepts SUCCESS, SKIPPED, and NEUTRAL. A failing or pending check still denies, and so does a PR with no checks (PS-3626).
 - **A replacement Plan keeps the old one's record.** It carries over the Halts, the ticked tasks, and any appended evaluation, and an architecture conflict the human accepts gets a full Plan (PS-3626).
 - **The final message opens with what is blocked on the human.** `/spade` waits for its review to finish and writes one summary, instead of opening with status (PS-3626).

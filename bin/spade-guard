@@ -1207,13 +1207,8 @@ guard_merge() {
     esac
     config="$repo/.spade/config"
     policy=$(config_value autonomy.deliver.merge)
-    # The owner has handed merging to the agent, so there is nothing to check,
-    # unless a later merge in the same command could be another repository's.
-    if [ "$policy" = agent ]; then
-        [ "$repos" = "$project_dir" ] || [ "$(printf '%s\n' "$merges" | wc -l)" -eq 1 ] \
-            || deny "SPADE guard: this session covers several repositories, so run each merge on its own and each repository's policy applies."
-        return 0
-    fi
+    # The owner has handed merging to the agent, so there is nothing to check.
+    [ "$policy" = agent ] && return 0
     human_go_ahead "$repo"
     [ "$go_ahead" = yes ] && return 0
     # Every deny from here on depends on this config, so it names it.

@@ -14,7 +14,7 @@ SCOPE -> PLAN -> APPROVE -> DELIVER -> EVALUATE -> SHIP
 Humans decide what to build and whether it ships.
 Agents plan, build, review, and verify in between, against acceptance criteria the human wrote.
 
-`*` At the Deliver level with guards live, approval is machine-recorded and the agent records the Evaluate verdict when every criterion has fresh evidence; otherwise both go to the human.
+`*` At the Deliver level with guards live, approval is machine-recorded and the agent records the Evaluate verdict when every criterion has fresh evidence; otherwise both go to the human, except that `merge: agent` lets the agent record Evaluate either way.
 
 ## Why
 
