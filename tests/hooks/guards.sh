@@ -314,6 +314,8 @@ write_config on-green false
 printf 'abc123 PASS\n' > "$project/.spade/guard/reviewed-head-41"
 expect_deny "on-green, merge not pinned to the reviewed head" "$(GH_STUB_VIEW="$green" run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --squash"}')")"
 expect_allow "on-green, PASS, green checks, pinned to reviewed head" "$(GH_STUB_VIEW="$green" run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --squash --match-head-commit abc123"}')")"
+neutral='{"isDraft":false,"mergeable":"MERGEABLE","headRefOid":"abc123","changedFiles":1,"statusCheckRollup":[{"conclusion":"SUCCESS"},{"conclusion":"NEUTRAL"}]}'
+expect_allow "on-green, a neutral check beside a green one" "$(GH_STUB_VIEW="$neutral" run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --squash --match-head-commit abc123"}')")"
 expect_deny "on-green, pin is only a prefix of the reviewed head" "$(GH_STUB_VIEW="$green" run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --squash --match-head-commit abc123456789extra"}')")"
 expect_deny "on-green, pin text is a decoy inside a quoted argument" "$(GH_STUB_VIEW="$green" run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --squash -t \"see --match-head-commit abc123 in the docs\""}')")"
 expect_allow "on-green, pin written with an equals sign" "$(GH_STUB_VIEW="$green" run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --squash --match-head-commit=abc123"}')")"
@@ -326,9 +328,19 @@ printf 'abc123 PASS\n' > "$project/.spade/guard/reviewed-head-41"
 expect_deny "on-green, draft PR" "$(GH_STUB_VIEW='{"isDraft":true,"mergeable":"MERGEABLE","headRefOid":"abc123","statusCheckRollup":[{"conclusion":"SUCCESS"}]}' run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --match-head-commit abc123"}')")"
 expect_deny "on-green, failing check" "$(GH_STUB_VIEW='{"isDraft":false,"mergeable":"MERGEABLE","headRefOid":"abc123","statusCheckRollup":[{"conclusion":"SUCCESS"},{"conclusion":"FAILURE"}]}' run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --match-head-commit abc123"}')")"
 expect_deny "on-green, pending check" "$(GH_STUB_VIEW='{"isDraft":false,"mergeable":"MERGEABLE","headRefOid":"abc123","statusCheckRollup":[{"status":"IN_PROGRESS"}]}' run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --match-head-commit abc123"}')")"
+quiet='{"isDraft":false,"mergeable":"MERGEABLE","headRefOid":"abc123","changedFiles":1,"statusCheckRollup":[{"conclusion":"NEUTRAL"},{"conclusion":"SKIPPED"}]}'
+expect_allow "on-green, only neutral and skipped checks" "$(GH_STUB_VIEW="$quiet" run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --match-head-commit abc123"}')")"
 expect_deny "on-green, empty rollup" "$(GH_STUB_VIEW='{"isDraft":false,"mergeable":"MERGEABLE","headRefOid":"abc123","statusCheckRollup":[]}' run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --match-head-commit abc123"}')")"
 expect_deny "on-green, not mergeable" "$(GH_STUB_VIEW='{"isDraft":false,"mergeable":"CONFLICTING","headRefOid":"abc123","statusCheckRollup":[{"conclusion":"SUCCESS"}]}' run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --match-head-commit abc123"}')")"
 expect_deny "on-green, gh returns nothing" "$(GH_STUB_VIEW='' run_guard "$(pre_tool Bash '{"command":"gh pr merge 41 --match-head-commit abc123"}')")"
+# Under agent the owner has handed merging over, so nothing about the PR is checked.
+write_config agent false
+expect_allow "agent, unpinned merge with a failing check and no verdict" "$(GH_STUB_VIEW='{"isDraft":false,"mergeable":"MERGEABLE","headRefOid":"fff999","statusCheckRollup":[{"conclusion":"FAILURE"}]}' run_guard "$(pre_tool Bash '{"command":"gh pr merge 77 --squash"}')")"
+expect_allow "agent, two merges in a single-repository session" "$(run_guard "$(pre_tool Bash '{"command":"gh pr merge 77 --squash && gh pr merge 78 --squash"}')")"
+expect_allow "agent, gh api merge" "$(run_guard "$(pre_tool Bash '{"command":"gh api -X PUT repos/o/r/pulls/77/merge"}')")"
+write_config agent true
+expect_deny "agent, stage-all is still its own rule" "$(run_guard "$(pre_tool Bash '{"command":"git add -A"}')")"
+write_config on-green false
 # Merge floor: these still need a human merge under on-green.
 merge_files() {
     # Arguments: changedFiles count, files JSON. Prints the guard's decision for a pinned PASS merge.
@@ -669,7 +681,7 @@ mkdir -p "$ac2/svc/.spade/guard"
 printf 'abc123 PASS\n' > "$ac2/svc/.spade/guard/reviewed-head-41"
 expect_allow "parent with no merge policy, child on-green, every condition holds" "$(green_merge "$ac2" "cd svc && gh pr merge 41 $pin")"
 check "parent with no merge policy, every gh call ran in the child" only_ran_in "$ac2/svc"
-expect_deny_reason "parent with no merge policy, child on-green, failing check" "has no checks or a check that is not SUCCESS" "$(green_merge "$ac2" "cd svc && gh pr merge 41 $pin" "$failing")"
+expect_deny_reason "parent with no merge policy, child on-green, failing check" "has no checks, or one that is failing or pending" "$(green_merge "$ac2" "cd svc && gh pr merge 41 $pin" "$failing")"
 expect_deny_reason "parent with no merge policy, child on-green, unpinned" "pin the merge exactly once" "$(green_merge "$ac2" "cd svc && gh pr merge 41 --squash")"
 expect_deny_reason "parent with no merge policy, the parent's own merge" "merge policy is 'human'" "$(green_merge "$ac2" "gh pr merge 41 $pin")"
 
@@ -695,6 +707,13 @@ expect_deny_reason "PS-3283, on-green parent, human child denies" "merge policy 
 check "PS-3283, on-green parent, gh never ran for the human child" test ! -s "$gh_log"
 expect_allow "PS-3283, on-green parent, its own merge still merges" "$(green_merge "$og" "gh pr merge 41 $pin")"
 check "PS-3283, on-green parent, its own merge ran gh in the parent" only_ran_in "$og"
+
+# A merge run from a human child still follows the child's policy.
+sed 's/merge: .*/merge: agent/' "$og/.spade/config" > "$og/.spade/config.new" && cp "$og/.spade/config" "$og/.spade/config.old" && mv "$og/.spade/config.new" "$og/.spade/config"
+expect_allow "agent parent, its own merge" "$(green_merge "$og" "gh pr merge 41 --squash")"
+expect_allow "agent parent, a merge aimed at another repository" "$(green_merge "$og" "gh pr merge 42 --squash -R other/repo")"
+expect_deny_reason "agent parent, human child on its own" "merge policy is 'human'" "$(green_merge "$og" "cd legacy && gh pr merge 41 $pin")"
+mv "$og/.spade/config.old" "$og/.spade/config"
 
 # Cross-repository merges stay closed from a child too.
 for elsewhere_form in "cd web && gh pr merge 41 -R other/repo $pin" \
@@ -1091,7 +1110,7 @@ expect_ran_in "merge after cd ../web from api" "$rs/web" "$(GH_STUB_VIEW="$green
 # on-green and reviewed, legacy is human, and the merge really runs in legacy.
 mkdir -p "$tmp/og-out"
 ln -s "$og/legacy" "$tmp/og-out/l3"
-expect_deny_reason "a symlink outside the session folder into a recorded repository is judged there" "merge policy is 'human' (autonomy.deliver.merge). The human operates the merge, or sets the policy to on-green in .spade/config themselves. (read $og/legacy/.spade/config)" "$(green_merge "$og" "cd $tmp/og-out/l3 && gh pr merge 41 $pin")"
+expect_deny_reason "a symlink outside the session folder into a recorded repository is judged there" "merge policy is 'human' (autonomy.deliver.merge). The human operates the merge, or sets the policy to on-green or agent in .spade/config themselves. (read $og/legacy/.spade/config)" "$(green_merge "$og" "cd $tmp/og-out/l3 && gh pr merge 41 $pin")"
 expect_allow "the on-green parent's own merge, the everyday form" "$(green_merge "$og" "cd $og && gh pr merge 41 $pin")"
 
 # Any mention of GH_REPO, GH_HOST, GIT_DIR or GIT_WORK_TREE in a merge command

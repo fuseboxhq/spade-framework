@@ -25,7 +25,7 @@ SCOPE -> PLAN -> APPROVE -> DELIVER -> EVALUATE -> SHIP
 ```
 
 `*` At the Deliver autonomy level with guards live, Approve is machine-recorded and Evaluate is agent-recorded when every criterion has fresh evidence.
-Both stay human on the Plan and Scope levels and whenever guards are not live.
+Both stay human on the Plan and Scope levels and whenever guards are not live, except that under `merge: agent` the agent records Evaluate either way.
 
 Evaluate failures loop back: small defects to Deliver, a wrong approach to Plan (on a lean Plan, to a full one).
 
@@ -91,7 +91,8 @@ Under Deliver, the full Plan above and the review before code are kept for work 
 - it breaks or removes a public interface, or changes a contract another system relies on;
 - it changes how messages are retried, ordered, or delivered (queues, webhooks, idempotency);
 - it needs more than one PR, or is likely to pass half of `autonomy.size_ceiling`;
-- Evaluate found the approach of an earlier Plan for this Scope wrong.
+- Evaluate found the approach of an earlier Plan for this Scope wrong;
+- the human accepted a conflict with ARCHITECTURE.md or ANTI-PATTERNS.md.
 
 With no signal, Deliver writes a lean Plan instead and goes straight to code:
 
@@ -110,10 +111,11 @@ Approved by Deliver auto-approval, <date> (lean: no Plan signal; checked <signal
 ## Halts
 ```
 
-A conflict with ARCHITECTURE.md or ANTI-PATTERNS.md is tripwire 3: record the halt under Halts and stop. A lean Plan is never approved over a conflict.
+A conflict with ARCHITECTURE.md or ANTI-PATTERNS.md is tripwire 3: record the halt under Halts and stop. A lean Plan is never approved over a conflict; if the human accepts it, write the full Plan.
 The lean Plan has only the sections above: no Approach, Risks, or Bundles. The approach, the rejected forks, and the risks go in the PR body, which carries them anyway (§ The Deliver level, step 6).
 The lean path skips only that prose and the review before code. Every later step still runs, however small the change: the Delivery Review on base..head and Evaluate on the reviewed head, with or without a PR.
 Signals keep being checked while the diff grows: when one appears mid-build, stop, write the full Plan, run the review before code, and replace the lean approval line with one that carries the review result before carrying on.
+A Plan that replaces another keeps its Halts, its ticked tasks, and any evaluation appended to the file.
 
 The Plan file is the working checklist.
 Deliver ticks tasks as they finish and commits the file on the delivery branch, so it survives context compaction and doubles as the resume point.
@@ -155,18 +157,18 @@ Findings from the Delivery Review feed the verdict.
 Each unrequested item from the Delivery Review gets one line under the table: kept, with the reason it belongs in this change, or removed, with the commit.
 
 The verdict is PASS, PARTIAL, or FAIL.
-The agent records it itself when guards are live (§ Mechanical guards), every row is met with fresh evidence on the reviewed head, every unrequested item is accounted for, and the Delivery Review has no open blocking finding: every finding has a disposition, none is escalated, every contest cites evidence, and no lens is `not run` (§ Review).
+The agent records it itself when guards are live (§ Mechanical guards) or the merge policy is `agent` (§ Ship and merge policy), every row is met with fresh evidence on the reviewed head, every unrequested item is accounted for, and the Delivery Review has no open blocking finding: every finding has a disposition, none is escalated, every contest cites evidence, and no lens is `not run` (§ Review).
 Otherwise the agent recommends a verdict and the human records it.
 Whoever records PASS moves the Scope to Done; PARTIAL, FAIL, or any unconfirmed row leaves it in Evaluating.
 
 When a verdict is recorded for a PR, by the agent or by the human through the agent, Evaluate writes `.spade/guard/reviewed-head-<pr>` as `<head sha> <VERDICT>` in the session repository for the PR's working folder (§ Mechanical guards), so the merge guard can check it.
 
 The PR body is the durable record.
-After Evaluate, the agent adds the evaluation table, the verdict, and the finding dispositions to the PR body with `gh pr edit`, keeping every existing section, which does not move the head; an on-green merge passes that body as the squash message (a human merging by hand should do the same), so the record lands in git history.
+After Evaluate, the agent adds the evaluation table, the verdict, and the finding dispositions to the PR body with `gh pr edit`, keeping every existing section, which does not move the head; a merge the agent runs passes that body as the squash message (a human merging by hand should do the same), so the record lands in git history.
 Nothing is committed to the PR branch after review to record it; that would make the review and verdict stale.
 In `local` mode the Scope file moves to `status: evaluating` before the Delivery Review.
 The move to `done`, with the evaluation appended to the Plan, is a follow-up commit after the merge rather than on the reviewed branch.
-After an on-green merge the agent makes it right away; under `merge: human` the next `/spade` resume of that Scope makes it once the PR shows as merged.
+After its own merge the agent makes it right away; under `merge: human` the next `/spade` resume of that Scope makes it once the PR shows as merged.
 
 Quick-path work evaluates the PR directly: merged, checks green, PR checklist complete.
 
@@ -183,10 +185,15 @@ The human owns Ship and sets the merge policy in `.spade/config`:
   A FAIL verdict still blocks the merge, and PARTIAL leaves the Scope in Evaluating until its open rows are confirmed.
   A few changes still need a human merge under `on-green`: any changed path (old or new name) in secrets and credentials, production data, permission widening, or CI; a migration whose added lines drop, rename, truncate, delete, remove, or alter (a loose word match, so an additive line whose names contain those words, such as `deleted_at`, also gets a human merge); and any path matching `guards.human_merge_paths` (comma-separated globs in `.spade/config`). Other security categories, such as auth or crypto code, merge on green once review and Evaluate pass.
 
+- `autonomy.deliver.merge: agent`: the agent merges its own PRs, and the guard leaves its merge commands alone.
+  It is for owners who don't want merges handed back to them, so the guard asks for no pin, recorded verdict, or human-merge path, with or without guards live.
+  The Delivery Review and Evaluate still run. The agent merges once Evaluate records PASS and no check is failing or pending; a rate-limited or absent review bot is not a reason to wait.
+  It covers every merge run from that repository, including one aimed at another repository with `--repo`, a PR URL, or a later `cd` in the same command.
+
 **A human go-ahead.** When the human tells the agent, in the session, to merge a specific PR, that merge is the human's own, operated by the agent.
 The agent records it as `.spade/guard/<session_id>/human-merge-<pr>` in the PR's session repository (§ Mechanical guards): one line, the PR's current head SHA followed by the human's words.
-With that marker the guard lets `gh pr merge <pr> --match-head-commit <sha>` through under either policy, without a recorded verdict or green checks, and past the human-merge floor.
-The host's branch protection still applies, and `--admin` never merges.
+With that marker the guard lets `gh pr merge <pr> --match-head-commit <sha>` through under `human` or `on-green`, without a recorded verdict or green checks, and past the human-merge floor.
+The host's branch protection still applies, and the agent never uses `--admin`, whatever the policy.
 
 Write the marker only when all of these hold:
 
@@ -207,7 +214,7 @@ The level comes from a flag (`--deliver`, `--plan`, `--scope`, `--stub`), else `
 
 | Level | Travels | Halts |
 |---|---|---|
-| Deliver | Scope, Plan (lean, or full with its review when a Plan signal is present), code, PR, checks, Delivery Review, Evaluate | before merge under `human`; merges under `on-green` with guards live, or on the human's go-ahead |
+| Deliver | Scope, Plan (lean, or full with its review when a Plan signal is present), code, PR, checks, Delivery Review, Evaluate | before merge under `human`; merges under `on-green` with guards live, under `agent`, or on the human's go-ahead |
 | Plan | Scope, Plan, review | at the Approve gate |
 | Scope | Scope | after the Scope is locked |
 | Stub | a title and one-line placeholder | immediately |
@@ -238,7 +245,7 @@ Stop and ask only for a tripwire, when you cannot continue without the human, or
 
 Every run ends with three short sections, in this order:
 
-- **Blocked on me**: decisions or approvals the human owes, or "nothing".
+- **Blocked on me**: decisions or approvals the human owes, or "nothing". It opens the final message, with no status or narration before it.
 - **Changed**: what landed, with links (Scope, Plan, PR).
 - **Found**: anything surprising, unconfirmed, or worth a Lead or a learning.
 
@@ -249,14 +256,14 @@ Everything above still applies; this is what it adds.
 
 1. **Scope, then the Plan the work needs.** Author and lock the Scope, then check the Plan signals (§ Plan signals and the lean Plan). With a signal, write the full Plan and run one `/spade-review` pass over Scope and Plan together; a blocking finding is tripwire 2. With none, write the lean Plan and skip the review before code.
 2. **Auto-approve.** Record the approval line in the Plan: on a full Plan with the review result, on a lean Plan with the signals checked; both with a one-line architecture check. This approves the Plan only. In `linear` mode post the Plan on the Scope issue and move it to Delivering.
-3. **Arm the guard.** Check whether guards are live for the folder you deliver in (§ Mechanical guards, **Guards live or not**); that decides tripwire 6, who records the verdict, and the merge. Write `deliver` to `.spade/guard/$CLAUDE_CODE_SESSION_ID/mode` in that folder's session repository and remove it on every exit (halt, abort, merge).
+3. **Arm the guard.** Check whether guards are live for the folder you deliver in (§ Mechanical guards, **Guards live or not**); that decides tripwire 6 and, unless the merge policy is `agent`, who records the verdict and the merge. Write `deliver` to `.spade/guard/$CLAUDE_CODE_SESSION_ID/mode` in that folder's session repository and remove it on every exit (halt, abort, merge).
 4. **Fix the base.** Record the exact base commit SHA the review range will start from.
 5. **Build.** Deliver the tasks (§ Deliver), checking tripwire 6 as the diff takes shape. On a lean Plan, also recheck the Plan signals; when one appears, write the full Plan, run the review before code, and record a new approval (step 2) in place of the lean one before going on.
 6. **Open the PR.** Refuse to open one when the project already has `autonomy.deliver.max_open_prs` (default 3) open Deliver PRs; halt instead. The PR body leads with the approach, the rejected forks and why each lost, and the calls the agent made on its own, then **Risk** (what could break and who would notice), **How to revert** (the revert or flag that undoes it), and **Protected paths** (touched categories, or `none`). Apply `/unslop` to the title and body. With no remote to open it against, say so, and put the full PR body you would use in the run summary under **Changed**.
 7. **CodeRabbit, if present.** Wait for one CodeRabbit pass (at most 10 minutes). Apply only small local fixes that do not add files or touch dependencies, permissions, security-sensitive paths, or agent-behaviour files; leave everything else on the PR. CodeRabbit never replaces the Delivery Review.
 8. **Checks and Delivery Review.** Resolve the final head SHA, run the project's checks, and run `/spade-review` in Delivery Review mode on exactly base..head.
 9. **Evaluate.** Run `/spade-evaluate` on the reviewed head; it writes the evaluation and finding dispositions into the PR body.
-10. **Merge or halt.** Under `on-green` with guards live and a recorded PASS on the current head (or PARTIAL, when `autonomy.deliver.merge_partial` is true), merge pinned to that head with the PR body as the squash message: save the body (`gh pr view <pr> --json body -q .body > <file>`), then `gh pr merge <pr> --squash --match-head-commit <sha> --body-file <file>`, PR number first, with no `--repo` or PR URL. If that merge succeeds, make the local-mode follow-up commit (§ Evaluate); if it fails (for example the repository does not allow squash merges), halt for the human rather than trying another method. Under `human`, or without guards live or a mergeable verdict on the current head, halt for the human, unless they have given a go-ahead for this PR on this head (§ Ship and merge policy): then record it and run the same pinned merge. Any commit after review makes the review, the checks, and the verdict stale; rerun them before merging.
+10. **Merge or halt.** Under `agent`, merge once Evaluate has recorded PASS and no check is failing or pending (§ Ship and merge policy), with the PR body as the squash message. Under `on-green` with guards live and a recorded PASS on the current head (or PARTIAL, when `autonomy.deliver.merge_partial` is true), merge pinned to that head with the PR body as the squash message: save the body (`gh pr view <pr> --json body -q .body > <file>`), then `gh pr merge <pr> --squash --match-head-commit <sha> --body-file <file>`, PR number first, with no `--repo` or PR URL. If that merge succeeds, make the local-mode follow-up commit (§ Evaluate); if it fails (for example the repository does not allow squash merges), halt for the human rather than trying another method. Under `human`, or without guards live or a mergeable verdict on the current head, halt for the human, unless they have given a go-ahead for this PR on this head (§ Ship and merge policy): then record it and run the same pinned merge. Any commit after review makes the review, the checks, and the verdict stale; rerun them before merging.
 
 An abort signal (`.spade/abort`, or `autonomy.deliver.abort: true`) is checked between steps; on abort, stop and leave the work in place.
 
@@ -364,7 +371,7 @@ It never weighs a trade-off or reads the conversation.
 | Guard | Fires on | Denies when |
 |---|---|---|
 | Protected path | `Edit`, `Write`, `MultiEdit`, `NotebookEdit` | A session repository's `.spade/guard/<session_id>/mode` exists, which arms that repository. While any session repository is armed, an edit is classified against each session repository that holds the file: the armed one, the deepest one, and the one that holds it without regard to case (a case-insensitive filesystem treats `WEB/x` as `web/x`); any match denies. A path outside every session repository is not classified. In `quick` mode any path matching the fourteen categories denies. In `deliver` mode only secrets and credentials, production data, and permission widening deny; permission widening covers `.spade/config`, the recorded `.spade/guard/<session_id>/repos` and the `mode` marker beside it, `.claude/settings*.json`, `hooks/hooks.json`, `bin/spade-guard`, and any path whose purpose grants or widens a permission. |
-| Merge policy | `Bash` running `gh pr merge`, `glab mr merge`, or a `gh api` merge | The merge's working directory is unknown and the recorded list is more than the session folder alone, or, when the session folder has no `.spade/config`, outside every session repository. With a human go-ahead for the PR on its current head (`.spade/guard/<session_id>/human-merge-<pr>` in the target repository, § Ship and merge policy), denies only unless the command is a single `gh pr merge` of that PR, pinned to that head exactly once, with the PR ready and no `--auto`, `--admin`, `--repo`, PR URL, `GH_REPO`, `GH_HOST`, `GIT_DIR`, or `GIT_WORK_TREE`; a go-ahead for another head does not count, and the checks that follow decide. Otherwise the target repository's `autonomy.deliver.merge` is `human` or absent. Under `on-green`, denies unless the PR is not a draft, is mergeable, has at least one check and every check is SUCCESS or SKIPPED, the target repository's `.spade/guard/reviewed-head-<pr>` reads `<head sha> PASS` for the current head (or `PARTIAL`, when `autonomy.deliver.merge_partial` is true), and the command pins that head exactly once with `--match-head-commit` and a literal SHA and neither uses `--admin`, `--repo`, or a PR URL nor sets `GH_REPO`, `GH_HOST`, `GIT_DIR`, or `GIT_WORK_TREE`, and the merge floor (§ Ship and merge policy) passes over every changed file listed by `gh api .../pulls/<n>/files`, with the listed count equal to `changedFiles`. Every `gh` call runs in the target repository. `glab` is not verified and denies under `on-green`. |
+| Merge policy | `Bash` running `gh pr merge`, `glab mr merge`, or a `gh api` merge | Never, when `autonomy.deliver.merge` is `agent` in the repository it runs from. Otherwise: the merge's working directory is unknown and the recorded list is more than the session folder alone, or, when the session folder has no `.spade/config`, outside every session repository. With a human go-ahead for the PR on its current head (`.spade/guard/<session_id>/human-merge-<pr>` in the target repository, § Ship and merge policy), denies only unless the command is a single `gh pr merge` of that PR, pinned to that head exactly once, with the PR ready and no `--auto`, `--admin`, `--repo`, PR URL, `GH_REPO`, `GH_HOST`, `GIT_DIR`, or `GIT_WORK_TREE`; a go-ahead for another head does not count, and the checks that follow decide. Otherwise the target repository's `autonomy.deliver.merge` is `human` or absent. Under `on-green`, denies unless the PR is not a draft, is mergeable, has at least one check and every check is SUCCESS, SKIPPED, or NEUTRAL (a check with no opinion, such as a rate-limited review bot), the target repository's `.spade/guard/reviewed-head-<pr>` reads `<head sha> PASS` for the current head (or `PARTIAL`, when `autonomy.deliver.merge_partial` is true), and the command pins that head exactly once with `--match-head-commit` and a literal SHA and neither uses `--admin`, `--repo`, or a PR URL nor sets `GH_REPO`, `GH_HOST`, `GIT_DIR`, or `GIT_WORK_TREE`, and the merge floor (§ Ship and merge policy) passes over every changed file listed by `gh api .../pulls/<n>/files`, with the listed count equal to `changedFiles`. Every `gh` call runs in the target repository. `glab` is not verified and denies under `on-green`. |
 | Stage all | `Bash` running `git add -A`, `--all`, or `.` | `guards.deny_stage_all: true` in the target repository's config, or, when the working directory is unknown, in any session repository's. Off by default. |
 
 Every deny that depends on a config ends by naming it: `(read <path>/.spade/config)`.
@@ -421,6 +428,7 @@ grep -qxF "$d" "$l/.spade/guard/$CLAUDE_CODE_SESSION_ID/repos" 2>/dev/null
 A worktree or clone added mid-session has its own `.git` and is not listed, so guards are not live there until the next session, even inside a listed repository such as `.claude/worktrees/<name>`; the guard still judges its edits as part of the repository around it.
 The check compares paths as written, so from a folder reached through a symbolic link it can answer "not live" while the guard is judging calls there; that errs towards the strict model.
 Only when guards are live do the lighter rules apply: the narrowed tripwire 6, the agent-recorded Evaluate verdict, and merge under `on-green`.
+Under `merge: agent` the agent records the verdict and merges either way.
 Otherwise (Codex, a Claude session without the hooks, a repository without `.spade/config`, or one added mid-session), any security category halts before code and the human merges, or gives a go-ahead (§ Ship and merge policy).
 
 **A deny is a halt.** Tell the human the reason and wait.
@@ -434,7 +442,7 @@ Inside the session, one armed repository is enough for every session repository'
 A path that leaves a session repository and comes back in is still classified.
 The working directory is read, not proven.
 The guard does not model every way a shell can end up somewhere else, such as bash falling back to a physical path when a `cd` names a folder that is missing.
-A merge does not depend on it: the command must pin the head SHA that the guard read from the repository it resolved, so a merge that really runs against a different repository names a head that PR does not have, and the host refuses it.
+Except under `merge: agent`, a merge does not depend on it: the command must pin the head SHA that the guard read from the repository it resolved, so a merge that really runs against a different repository names a head that PR does not have, and the host refuses it.
 That argument stops at two recorded checkouts of the same host repository, such as a clone and its worktree: both answer for the same PR and head, so the more permissive checkout's policy can merge it. Keep their merge policies the same.
 A stage-all judged in the wrong repository is a hygiene miss, not a safety one.
 Paths are split into words at non-alphanumeric and camelCase boundaries and matched as whole words, so `access-token.ts` matches `token` and `tokenizer.ts` does not.

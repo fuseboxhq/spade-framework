@@ -21,7 +21,7 @@ autonomy:
     files: 12
   deliver:
     max_open_prs: 3        # per-project cap: Deliver halts before opening a 4th open auto-PR
-    merge: on-green        # human (default) | on-green - enforced by bin/spade-guard when hooks are live
+    merge: on-green        # human (default) | on-green | agent - on-green is enforced by bin/spade-guard when hooks are live
 
 # Mechanical guards (Claude host only). Read by bin/spade-guard; see
 # docs/FRAMEWORK.md § Mechanical guards. Editing this block is itself a
