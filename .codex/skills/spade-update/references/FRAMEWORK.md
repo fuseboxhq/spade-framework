@@ -161,7 +161,7 @@ The agent records it itself when guards are live (§ Mechanical guards) or the m
 Otherwise the agent recommends a verdict and the human records it.
 Whoever records PASS moves the Scope to Done; PARTIAL, FAIL, or any unconfirmed row leaves it in Evaluating.
 
-When a verdict is recorded for a PR, by the agent or by the human through the agent, Evaluate writes `.spade/guard/reviewed-head-<pr>` as `<head sha> <VERDICT>` in the session repository for the PR's working folder (§ Mechanical guards), so the merge guard can check it.
+When a verdict is recorded for a PR, by the agent or by the human through the agent, Evaluate writes `.spade/guard/reviewed-head-<pr>` as `<head sha> <VERDICT>` in the session repository for the PR's working folder, or in that folder's own checkout when the session recorded none for it (§ Mechanical guards, **Markers**), so the merge guard can check it.
 
 The PR body is the durable record.
 After Evaluate, the agent adds the evaluation table, the verdict, and the finding dispositions to the PR body with `gh pr edit`, keeping every existing section, which does not move the head; a merge the agent runs passes that body as the squash message (a human merging by hand should do the same), so the record lands in git history.
@@ -188,10 +188,11 @@ The human owns Ship and sets the merge policy in `.spade/config`:
 - `autonomy.deliver.merge: agent`: the agent merges its own PRs, and the guard leaves its merge commands alone.
   It is for owners who don't want merges handed back to them, so the guard asks for no pin, recorded verdict, or human-merge path, with or without guards live.
   The Delivery Review and Evaluate still run. The agent merges once Evaluate records PASS and no check is failing or pending; a rate-limited or absent review bot is not a reason to wait.
+  It pins the merge to the head it reviewed (`--match-head-commit <sha>`), so a commit pushed in between cannot ride along. The guard does not check this.
   It covers every merge run from that repository, including one aimed at another repository with `--repo`, a PR URL, or a later `cd` in the same command.
 
 **A human go-ahead.** When the human tells the agent, in the session, to merge a specific PR, that merge is the human's own, operated by the agent.
-The agent records it as `.spade/guard/<session_id>/human-merge-<pr>` in the PR's session repository (§ Mechanical guards): one line, the PR's current head SHA followed by the human's words.
+The agent records it as `.spade/guard/<session_id>/human-merge-<pr>` in the repository the guard reads for that PR (§ Mechanical guards, **Markers**): one line, the PR's current head SHA followed by the human's words.
 With that marker the guard lets `gh pr merge <pr> --match-head-commit <sha>` through under `human` or `on-green`, without a recorded verdict or green checks, and past the human-merge floor.
 The host's branch protection still applies, and the agent never uses `--admin`, whatever the policy.
 
@@ -263,7 +264,7 @@ Everything above still applies; this is what it adds.
 7. **CodeRabbit, if present.** Wait for one CodeRabbit pass (at most 10 minutes). Apply only small local fixes that do not add files or touch dependencies, permissions, security-sensitive paths, or agent-behaviour files; leave everything else on the PR. CodeRabbit never replaces the Delivery Review.
 8. **Checks and Delivery Review.** Resolve the final head SHA, run the project's checks, and run `/spade-review` in Delivery Review mode on exactly base..head.
 9. **Evaluate.** Run `/spade-evaluate` on the reviewed head; it writes the evaluation and finding dispositions into the PR body.
-10. **Merge or halt.** Under `agent`, merge once Evaluate has recorded PASS and no check is failing or pending (§ Ship and merge policy), with the PR body as the squash message. Under `on-green` with guards live and a recorded PASS on the current head (or PARTIAL, when `autonomy.deliver.merge_partial` is true), merge pinned to that head with the PR body as the squash message: save the body (`gh pr view <pr> --json body -q .body > <file>`), then `gh pr merge <pr> --squash --match-head-commit <sha> --body-file <file>`, PR number first, with no `--repo` or PR URL. If that merge succeeds, make the local-mode follow-up commit (§ Evaluate); if it fails (for example the repository does not allow squash merges), halt for the human rather than trying another method. Under `human`, or without guards live or a mergeable verdict on the current head, halt for the human, unless they have given a go-ahead for this PR on this head (§ Ship and merge policy): then record it and run the same pinned merge. Any commit after review makes the review, the checks, and the verdict stale; rerun them before merging.
+10. **Merge or halt.** Under `agent`, merge once Evaluate has recorded PASS and no check is failing or pending (§ Ship and merge policy), pinned to the reviewed head with `--match-head-commit <sha>`, with the PR body as the squash message. Under `on-green` with guards live and a recorded PASS on the current head (or PARTIAL, when `autonomy.deliver.merge_partial` is true), merge pinned to that head with the PR body as the squash message: save the body (`gh pr view <pr> --json body -q .body > <file>`), then `gh pr merge <pr> --squash --match-head-commit <sha> --body-file <file>`, PR number first, with no `--repo` or PR URL. If that merge succeeds, make the local-mode follow-up commit (§ Evaluate); if it fails (for example the repository does not allow squash merges), halt for the human rather than trying another method. Under `human`, or without guards live or a mergeable verdict on the current head, halt for the human, unless they have given a go-ahead for this PR on this head (§ Ship and merge policy): then record it and run the same pinned merge. Any commit after review makes the review, the checks, and the verdict stale; rerun them before merging.
 
 An abort signal (`.spade/abort`, or `autonomy.deliver.abort: true`) is checked between steps; on abort, stop and leave the work in place.
 
@@ -406,6 +407,9 @@ A directory that doesn't exist is unknown.
 In a single-repository session, where the recorded list is just the session folder, an unknown directory is the session folder, as before; otherwise it denies a merge, and denies a stage-all when any session repository sets `deny_stage_all`.
 When the target is outside every session repository, the session folder's config applies if it has one.
 Without one, such a merge denies, and such a stage-all is not checked.
+A merge run from another repository's checkout (the nearest folder at or above it holding `.git`) is judged on that repository's PR: `gh` runs there and the markers are read there.
+Its own merge policy applies when it sets one, else the session folder's, with that config's `merge_partial` and `human_merge_paths`.
+A session folder under `merge: agent` still covers every merge, and a worktree of the session folder's own repository still uses the session folder's config and markers.
 
 **Markers.** `SessionStart` writes `live` and `repos` as above; `SessionEnd` removes the session directory everywhere it was written.
 `live` is a session-start timestamp kept for older skills; it is not the liveness signal, which is the recorded list (**Guards live or not**).
@@ -413,7 +417,8 @@ Without one, such a merge denies, and such a stage-all is not checked.
 With no session repository for the folder, there is nothing to arm.
 A `mode` file anywhere else is ignored.
 `/spade-evaluate` writes `reviewed-head-<pr>` in `.spade/guard/` of the session repository for the PR's working folder, which is where the merge guard reads it.
-The agent writes `human-merge-<pr>` in `.spade/guard/<session_id>/` of that same repository when the human gives a go-ahead (§ Ship and merge policy); it ends with the session.
+For a PR in another repository's checkout outside the session, it goes in that checkout's `.spade/guard/`; for a worktree of the session folder's repository, in the session folder's.
+The agent writes `human-merge-<pr>` in `.spade/guard/<session_id>/` of that same folder when the human gives a go-ahead (§ Ship and merge policy); it ends with the session.
 `.spade/guard/` is gitignored.
 A missing marker means guards are inert, never that something is allowed.
 
@@ -429,6 +434,7 @@ A worktree or clone added mid-session has its own `.git` and is not listed, so g
 The check compares paths as written, so from a folder reached through a symbolic link it can answer "not live" while the guard is judging calls there; that errs towards the strict model.
 Only when guards are live do the lighter rules apply: the narrowed tripwire 6, the agent-recorded Evaluate verdict, and merge under `on-green`.
 Under `merge: agent` the agent records the verdict and merges either way.
+A merge is the exception for a checkout outside the session: when guards are live for the session folder, the guard judges that merge too (the working-directory rules above), so an `on-green` merge from it, with a recorded PASS, is allowed. Everything else there follows the strict model.
 Otherwise (Codex, a Claude session without the hooks, a repository without `.spade/config`, or one added mid-session), any security category halts before code and the human merges, or gives a go-ahead (§ Ship and merge policy).
 
 **A deny is a halt.** Tell the human the reason and wait.
@@ -444,6 +450,7 @@ The working directory is read, not proven.
 The guard does not model every way a shell can end up somewhere else, such as bash falling back to a physical path when a `cd` names a folder that is missing.
 Except under `merge: agent`, a merge does not depend on it: the command must pin the head SHA that the guard read from the repository it resolved, so a merge that really runs against a different repository names a head that PR does not have, and the host refuses it.
 That argument stops at two recorded checkouts of the same host repository, such as a clone and its worktree: both answer for the same PR and head, so the more permissive checkout's policy can merge it. Keep their merge policies the same.
+A checkout outside the session is trusted the same way: the guard reads whatever merge policy its `.spade/config` holds, `agent` included.
 A stage-all judged in the wrong repository is a hygiene miss, not a safety one.
 Paths are split into words at non-alphanumeric and camelCase boundaries and matched as whole words, so `access-token.ts` matches `token` and `tokenizer.ts` does not.
 `key` counts as a credential only beside a credential word such as `api`, `private`, or `ssh`.

@@ -962,6 +962,22 @@ EOF
     [ -z "$best" ] || printf '%s\n' "$best"
 }
 
+outside_checkout() {
+    # Arguments: physical absolute path outside every recorded repository.
+    # Prints the checkout holding it, or nothing when there is none or when it
+    # is a worktree of the session folder's own repository, whose policy and
+    # records stay in the session folder.
+    checkout="$1"
+    while [ ! -e "$checkout/.git" ]; do
+        [ "$checkout" != / ] || return 0
+        checkout=$(dirname "$checkout")
+    done
+    ours=$(git -C "$project_dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    theirs=$(git -C "$checkout" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    [ -n "$ours" ] && [ "$ours" = "$theirs" ] && return 0
+    printf '%s\n' "$checkout"
+}
+
 guard_stage_all() {
     # Each stage-all is judged by the config of the repository it runs in.
     [ "$(printf '%s' "$segments" | git_add_operands)" = deny ] || return 0
@@ -1117,7 +1133,7 @@ merge_command_checks() {
             }
         }
     ')
-    [ "$elsewhere" != yes ] || deny "SPADE guard: on-green merges only the target repository's own PR by number; drop -R, --repo, GH_REPO, or a PR URL, and leave GH_HOST, GIT_DIR, and GIT_WORK_TREE unset."
+    [ "$elsewhere" != yes ] || deny "SPADE guard: on-green merges only the target repository's own PR by number; drop -R, --repo, GH_REPO, or a PR URL, and leave GH_HOST, GIT_DIR, and GIT_WORK_TREE unset. For a PR in another repository, run it from a checkout of that repository: cd <checkout> && gh pr merge $1 --match-head-commit <sha>."
     admin=$(printf '%s' "$merge" | awk -F'\t' '{ for (k = 4; k <= NF; k++) if ($k == "--admin" || $k ~ /^--admin=/) { print "yes"; exit } }')
     [ "$admin" != yes ] || deny "SPADE guard: --admin bypasses branch protection, so the guard never lets an agent use it."
     [ "$pins" = 1 ] || deny "SPADE guard: pin the merge exactly once with --match-head-commit; a repeated pin is ambiguous."
@@ -1180,8 +1196,9 @@ guard_merge() {
     merges=$(printf '%s' "$segments" | merge_segment)
     [ -n "$merges" ] || return 0
     merge=$(printf '%s\n' "$merges" | head -n 1)
-    # The merge is judged by the session repository it runs in: its config,
-    # its reviewed-head record, and every gh call below run there.
+    # The merge is judged by the repository it runs in: its config, its
+    # reviewed-head record, and every gh call below run there.
+    config=""
     target=$(printf '%s' "$segments" | target_dirs merge "$start_dir" | head -n 1)
     target=$(physical_dir "$target")
     case "$target" in
@@ -1195,17 +1212,25 @@ guard_merge() {
         *)
             repo=$(physical_repo_for "$target")
             if [ -z "$repo" ]; then
-                # Outside every recorded repository: the session folder's
-                # config still governs, as it did before, when there is one.
                 if [ "$root_config" != yes ] && [ -z "$repos" ]; then
                     deny "SPADE guard: no repositories were recorded for this session, because the guard was added after it started, so no merge policy covers this merge. A human merges it; a new session, or a compact or resume of this one, records them."
                 fi
                 [ "$root_config" = yes ] \
                     || deny "SPADE guard: this merge runs in $target, outside every repository recorded for this session (.spade/guard/$sid/repos), so no merge policy covers it. A human merges it, or the merge runs from a recorded repository."
-                repo="$project_dir"
+                # Another repository's checkout answers for its own PR. Its
+                # policy applies when it sets one, else the session folder's,
+                # and a session under agent keeps its reach either way.
+                repo=$(outside_checkout "$target")
+                config="$project_dir/.spade/config"
+                if [ -z "$repo" ]; then
+                    repo="$project_dir"
+                elif [ "$(config_value autonomy.deliver.merge)" != agent ]; then
+                    config="$repo/.spade/config"
+                    [ -f "$config" ] && [ -n "$(config_value autonomy.deliver.merge)" ] || config="$project_dir/.spade/config"
+                fi
             fi ;;
     esac
-    config="$repo/.spade/config"
+    [ -n "$config" ] || config="$repo/.spade/config"
     policy=$(config_value autonomy.deliver.merge)
     # The owner has handed merging to the agent, so there is nothing to check.
     [ "$policy" = agent ] && return 0
@@ -1215,7 +1240,7 @@ guard_merge() {
     deny_suffix=" (read $config)"
     case "$policy" in
         on-green) ;;
-        *) deny "SPADE guard: merge policy is 'human' (autonomy.deliver.merge). The human operates the merge, or sets the policy to on-green or agent in .spade/config themselves." ;;
+        *) deny "SPADE guard: merge policy is 'human' (autonomy.deliver.merge). The human operates the merge, or sets the policy to on-green or agent in .spade/config themselves. A PR in another repository follows that repository's policy when the merge runs from a checkout of it: cd <checkout> && gh pr merge <pr> --match-head-commit <sha>." ;;
     esac
     [ "$(printf '%s\n' "$merges" | wc -l | tr -d ' ')" -eq 1 ] \
         || deny "SPADE guard: one command may merge one PR. Run each merge on its own so the guard checks each one."
