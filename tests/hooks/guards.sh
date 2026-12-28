@@ -734,6 +734,72 @@ expect_deny_reason "parent without a config, merge in a repository created mid-s
 expect_deny_reason "single repository, cd /tmp && merge --repo" "drop -R, --repo, GH_REPO, or a PR URL" "$(green_merge "$project" "cd /tmp && gh pr merge 41 --repo other/repo $pin")"
 expect_allow "single repository, cd /tmp && merge, as before" "$(green_merge "$project" "cd /tmp && gh pr merge 41 $pin")"
 check "single repository, cd /tmp && merge still runs gh in the project" only_ran_in "$project"
+# Another repository's checkout beside the session folder answers for its own PR.
+other="$tmp/other"
+make_repo "$other" on-green false
+mkdir -p "$other/.spade/guard/$session" "$other/src"
+expect_deny_reason "another checkout, no verdict recorded in it" "no recorded Evaluate for PR 41 ($other/.spade/guard/reviewed-head-41)" "$(green_merge "$project" "cd $other && gh pr merge 41 $pin")"
+printf 'abc123 PASS\n' > "$other/.spade/guard/reviewed-head-41"
+expect_allow "another checkout, on-green, every condition holds" "$(green_merge "$project" "cd $other/src && gh pr merge 41 $pin")"
+check "another checkout, every gh call ran in it" only_ran_in "$other"
+make_repo "$other" human false
+expect_deny_reason "another checkout under human, from an on-green session" "(read $other/.spade/config)" "$(green_merge "$project" "cd $other && gh pr merge 41 $pin")"
+printf 'abc123 merge it\n' > "$other/.spade/guard/$session/human-merge-41"
+expect_allow "another checkout under human, with a go-ahead recorded in it" "$(green_merge "$project" "cd $other && gh pr merge 41 $pin")"
+rm "$other/.spade/guard/$session/human-merge-41"
+make_repo "$other" on-green false
+write_config human false
+expect_allow "another checkout on-green, from a human session" "$(green_merge "$project" "cd $other && gh pr merge 41 $pin")"
+expect_deny_reason "human session, --repo, says to use a checkout" "cd <checkout> &&" "$(green_merge "$project" "gh pr merge 41 --repo other/repo $pin")"
+rm "$other/.spade/config"
+expect_deny_reason "another checkout without a config, under the session's human policy" "(read $project/.spade/config)" "$(green_merge "$project" "cd $other && gh pr merge 41 $pin")"
+write_config on-green false
+expect_allow "another checkout without a config, under the session's on-green policy" "$(green_merge "$project" "cd $other && gh pr merge 41 $pin")"
+check "another checkout without a config, every gh call ran in it" only_ran_in "$other"
+make_repo "$other" human false
+write_config agent false
+expect_allow "agent session, another checkout under human" "$(green_merge "$project" "cd $other && gh pr merge 41 --squash")"
+write_config on-green false
+
+# An aimed-elsewhere merge gets the real reason even when the session's
+# repository has no verdict for that PR number.
+for aimed in "gh pr merge 99 --repo other/repo $pin" "gh pr merge --repo other/repo 99 $pin" "gh pr merge https://github.com/other/repo/pull/99 $pin"; do
+    expect_deny_reason "on-green session, $aimed" "run it from a checkout of that repository" "$(green_merge "$project" "$aimed")"
+    check "on-green session, no PR looked up: $aimed" test ! -s "$gh_log"
+done
+
+# A separate clone nested in the session's repository: its own PR and records,
+# the session repository's policy even when the clone carries a config.
+nest="$tmp/nest"
+make_repo "$nest" on-green false
+guard_at "$nest" "$(session_event SessionStart)" >/dev/null
+make_repo "$nest/clone" agent false
+mkdir -p "$nest/clone/.spade/guard" "$nest/.spade/guard"
+printf 'abc123 PASS\n' > "$nest/.spade/guard/reviewed-head-41"
+expect_deny_reason "nested clone, the parent's verdict and the clone's own policy do not count" "no recorded Evaluate for PR 41 ($nest/clone/.spade/guard/reviewed-head-41)" "$(green_merge "$nest" "cd clone && gh pr merge 41 $pin")"
+printf 'abc123 PASS\n' > "$nest/clone/.spade/guard/reviewed-head-41"
+expect_allow "nested clone, its own verdict" "$(green_merge "$nest" "cd clone && gh pr merge 41 $pin")"
+check "nested clone, every gh call ran in it" only_ran_in "$nest/clone"
+make_repo "$nest/clone" human false
+expect_deny_reason "nested clone under human, from an on-green parent" "(read $nest/clone/.spade/config)" "$(green_merge "$nest" "cd clone && gh pr merge 41 $pin")"
+
+# A worktree of the session folder's own repository keeps the session folder's
+# policy and records, whatever its branch's config says.
+main_repo="$tmp/main-repo"
+make_repo "$main_repo" on-green false none
+git -C "$main_repo" init -q
+git -C "$main_repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+git -C "$main_repo" worktree add -q "$tmp/side" -b side
+make_repo "$tmp/side" human false none
+guard_at "$main_repo" "$(session_event SessionStart)" >/dev/null
+mkdir -p "$main_repo/.spade/guard"
+printf 'abc123 PASS\n' > "$main_repo/.spade/guard/reviewed-head-41"
+expect_allow "worktree of the session's repository, the session folder's policy and verdict" "$(green_merge "$main_repo" "cd $tmp/side && gh pr merge 41 $pin")"
+check "worktree of the session's repository, gh ran in the session folder" only_ran_in "$main_repo"
+git -C "$main_repo" worktree add -q "$main_repo/.claude/worktrees/in" -b in
+expect_allow "worktree inside the session's repository, the session folder's verdict" "$(green_merge "$main_repo" "cd .claude/worktrees/in && gh pr merge 41 $pin")"
+check "worktree inside the session's repository, gh ran in the session folder" only_ran_in "$main_repo"
+
 write_config on-green true
 expect_deny "single repository, git --git-dir … add -A" "$(run_bash "$project" "git --git-dir /elsewhere/.git add -A")"
 expect_deny "single repository, git --work-tree= … add ." "$(run_bash "$project" "git --work-tree=/elsewhere add .")"
@@ -1110,7 +1176,7 @@ expect_ran_in "merge after cd ../web from api" "$rs/web" "$(GH_STUB_VIEW="$green
 # on-green and reviewed, legacy is human, and the merge really runs in legacy.
 mkdir -p "$tmp/og-out"
 ln -s "$og/legacy" "$tmp/og-out/l3"
-expect_deny_reason "a symlink outside the session folder into a recorded repository is judged there" "merge policy is 'human' (autonomy.deliver.merge). The human operates the merge, or sets the policy to on-green or agent in .spade/config themselves. (read $og/legacy/.spade/config)" "$(green_merge "$og" "cd $tmp/og-out/l3 && gh pr merge 41 $pin")"
+expect_deny_reason "a symlink outside the session folder into a recorded repository is judged there" "(read $og/legacy/.spade/config)" "$(green_merge "$og" "cd $tmp/og-out/l3 && gh pr merge 41 $pin")"
 expect_allow "the on-green parent's own merge, the everyday form" "$(green_merge "$og" "cd $og && gh pr merge 41 $pin")"
 
 # Any mention of GH_REPO, GH_HOST, GIT_DIR or GIT_WORK_TREE in a merge command
