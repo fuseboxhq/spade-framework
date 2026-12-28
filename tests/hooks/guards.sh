@@ -761,6 +761,26 @@ write_config agent false
 expect_allow "agent session, another checkout under human" "$(green_merge "$project" "cd $other && gh pr merge 41 --squash")"
 write_config on-green false
 
+# An aimed-elsewhere merge gets the real reason even when the session's
+# repository has no verdict for that PR number.
+for aimed in "gh pr merge 99 --repo other/repo $pin" "gh pr merge --repo other/repo 99 $pin" "gh pr merge https://github.com/other/repo/pull/99 $pin"; do
+    expect_deny_reason "on-green session, $aimed" "run it from a checkout of that repository" "$(green_merge "$project" "$aimed")"
+    check "on-green session, no PR looked up: $aimed" test ! -s "$gh_log"
+done
+
+# A separate clone nested in the session's repository: its own PR and records,
+# the session repository's policy even when the clone carries a config.
+nest="$tmp/nest"
+make_repo "$nest" on-green false
+guard_at "$nest" "$(session_event SessionStart)" >/dev/null
+make_repo "$nest/clone" agent false
+mkdir -p "$nest/clone/.spade/guard" "$nest/.spade/guard"
+printf 'abc123 PASS\n' > "$nest/.spade/guard/reviewed-head-41"
+expect_deny_reason "nested clone, the parent's verdict and the clone's own policy do not count" "no recorded Evaluate for PR 41 ($nest/clone/.spade/guard/reviewed-head-41)" "$(green_merge "$nest" "cd clone && gh pr merge 41 $pin")"
+printf 'abc123 PASS\n' > "$nest/clone/.spade/guard/reviewed-head-41"
+expect_allow "nested clone, its own verdict" "$(green_merge "$nest" "cd clone && gh pr merge 41 $pin")"
+check "nested clone, every gh call ran in it" only_ran_in "$nest/clone"
+
 # A worktree of the session folder's own repository keeps the session folder's
 # policy and records, whatever its branch's config says.
 main_repo="$tmp/main-repo"
@@ -774,6 +794,9 @@ mkdir -p "$main_repo/.spade/guard"
 printf 'abc123 PASS\n' > "$main_repo/.spade/guard/reviewed-head-41"
 expect_allow "worktree of the session's repository, the session folder's policy and verdict" "$(green_merge "$main_repo" "cd $tmp/side && gh pr merge 41 $pin")"
 check "worktree of the session's repository, gh ran in the session folder" only_ran_in "$main_repo"
+git -C "$main_repo" worktree add -q "$main_repo/.claude/worktrees/in" -b in
+expect_allow "worktree inside the session's repository, the session folder's verdict" "$(green_merge "$main_repo" "cd .claude/worktrees/in && gh pr merge 41 $pin")"
+check "worktree inside the session's repository, gh ran in the session folder" only_ran_in "$main_repo"
 
 write_config on-green true
 expect_deny "single repository, git --git-dir … add -A" "$(run_bash "$project" "git --git-dir /elsewhere/.git add -A")"

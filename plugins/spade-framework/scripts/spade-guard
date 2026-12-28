@@ -962,17 +962,19 @@ EOF
     [ -z "$best" ] || printf '%s\n' "$best"
 }
 
-outside_checkout() {
-    # Arguments: physical absolute path outside every recorded repository.
-    # Prints the checkout holding it, or nothing when there is none or when it
-    # is a worktree of the session folder's own repository, whose policy and
-    # records stay in the session folder.
+other_checkout() {
+    # Arguments: physical absolute path, session repository. Prints the
+    # checkout holding the path when it belongs to another repository, or
+    # nothing: no checkout, the session repository itself, or a worktree of
+    # it, whose policy and records stay in the session repository.
     checkout="$1"
-    while [ ! -e "$checkout/.git" ]; do
+    base=$(cd -P -- "$2" 2>/dev/null && pwd -P)
+    while [ "$checkout" != "$base" ] && [ ! -e "$checkout/.git" ]; do
         [ "$checkout" != / ] || return 0
         checkout=$(dirname "$checkout")
     done
-    ours=$(git -C "$project_dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    [ "$checkout" != "$base" ] || return 0
+    ours=$(git -C "$base" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
     theirs=$(git -C "$checkout" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
     [ -n "$ours" ] && [ "$ours" = "$theirs" ] && return 0
     printf '%s\n' "$checkout"
@@ -1104,20 +1106,11 @@ $paths
 EOF
 }
 
-merge_command_checks() {
-    # Arguments: PR number, head SHA the guard read. Denies unless the merge
-    # command in $merge names only this repository's PR and pins that head.
-    pinned=$(printf '%s' "$merge" | awk -F'\t' -v sha="$2" '
-        {
-            for (k = 4; k <= NF; k++) {
-                if ($k == "--match-head-commit" && $(k + 1) == sha) { print "ok"; exit }
-                if ($k == "--match-head-commit=" sha) { print "ok"; exit }
-            }
-        }
-    ')
-    pins=$(printf '%s' "$merge" | awk -F'\t' '{ n = 0; for (k = 4; k <= NF; k++) if ($k == "--match-head-commit" || $k ~ /^--match-head-commit=/) n++; print n }')
-    # Every check above read the target repository, so a merge aimed anywhere
-    # else would be checked against the wrong PR. Besides -R, --repo, and a PR
+refuse_elsewhere() {
+    # Denies a merge aimed at another repository by option, URL, or
+    # environment. Runs before the PR is looked up, so the reason is the real one.
+    # The guard looks the PR up in the target repository, so a merge aimed
+    # anywhere else would be checked against the wrong PR. Besides -R, --repo, and a PR
     # URL, the environment can aim gh elsewhere: GH_REPO and GH_HOST name
     # another repository or host, and GIT_DIR or GIT_WORK_TREE another
     # checkout. An assignment anywhere in the command counts, and so does the
@@ -1133,7 +1126,21 @@ merge_command_checks() {
             }
         }
     ')
-    [ "$elsewhere" != yes ] || deny "SPADE guard: on-green merges only the target repository's own PR by number; drop -R, --repo, GH_REPO, or a PR URL, and leave GH_HOST, GIT_DIR, and GIT_WORK_TREE unset. For a PR in another repository, run it from a checkout of that repository: cd <checkout> && gh pr merge $1 --match-head-commit <sha>."
+    [ "$elsewhere" != yes ] || deny "SPADE guard: on-green merges only the target repository's own PR by number; drop -R, --repo, GH_REPO, or a PR URL, and leave GH_HOST, GIT_DIR, and GIT_WORK_TREE unset. For a PR in another repository, run it from a checkout of that repository: cd <checkout> && gh pr merge <pr> --match-head-commit <sha>."
+}
+
+merge_command_checks() {
+    # Arguments: PR number, head SHA the guard read. Denies unless the merge
+    # command in $merge pins that head and does not use --admin.
+    pinned=$(printf '%s' "$merge" | awk -F'\t' -v sha="$2" '
+        {
+            for (k = 4; k <= NF; k++) {
+                if ($k == "--match-head-commit" && $(k + 1) == sha) { print "ok"; exit }
+                if ($k == "--match-head-commit=" sha) { print "ok"; exit }
+            }
+        }
+    ')
+    pins=$(printf '%s' "$merge" | awk -F'\t' '{ n = 0; for (k = 4; k <= NF; k++) if ($k == "--match-head-commit" || $k ~ /^--match-head-commit=/) n++; print n }')
     admin=$(printf '%s' "$merge" | awk -F'\t' '{ for (k = 4; k <= NF; k++) if ($k == "--admin" || $k ~ /^--admin=/) { print "yes"; exit } }')
     [ "$admin" != yes ] || deny "SPADE guard: --admin bypasses branch protection, so the guard never lets an agent use it."
     [ "$pins" = 1 ] || deny "SPADE guard: pin the merge exactly once with --match-head-commit; a repeated pin is ambiguous."
@@ -1171,6 +1178,7 @@ human_go_ahead() {
     kind=$(printf '%s' "$merge" | awk -F'\t' '{ if ($1 == "gh" && $2 == "pr" && $3 == "merge") print "gh-pr"; else print "other" }')
     [ "$kind" = gh-pr ] \
         || deny "SPADE guard: a human go-ahead covers gh pr merge only. Use gh pr merge so the guard can check the PR."
+    refuse_elsewhere
     view=$(cd "$1" && gh pr view "$number" --json headRefOid,isDraft 2>/dev/null)
     head_sha=$(printf '%s' "$view" | jq -r '.headRefOid // empty' 2>/dev/null)
     [ -n "$head_sha" ] || deny "SPADE guard: gh pr view $number returned nothing, so the PR's head is unknown. Unknown state denies."
@@ -1220,7 +1228,7 @@ guard_merge() {
                 # Another repository's checkout answers for its own PR. Its
                 # policy applies when it sets one, else the session folder's,
                 # and a session under agent keeps its reach either way.
-                repo=$(outside_checkout "$target")
+                repo=$(other_checkout "$target" "$project_dir")
                 config="$project_dir/.spade/config"
                 if [ -z "$repo" ]; then
                     repo="$project_dir"
@@ -1228,6 +1236,13 @@ guard_merge() {
                     config="$repo/.spade/config"
                     [ -f "$config" ] && [ -n "$(config_value autonomy.deliver.merge)" ] || config="$project_dir/.spade/config"
                 fi
+            else
+                # Another repository's checkout nested in a session repository
+                # answers for its own PR, under the session repository's
+                # policy: a config that appears mid-session does not count.
+                config="$repo/.spade/config"
+                nested=$(other_checkout "$target" "$repo")
+                [ -z "$nested" ] || repo="$nested"
             fi ;;
     esac
     [ -n "$config" ] || config="$repo/.spade/config"
@@ -1247,6 +1262,7 @@ guard_merge() {
     kind=$(printf '%s' "$merge" | awk -F'\t' '{ if ($1 == "gh" && $2 == "pr" && $3 == "merge") print "gh-pr"; else print "other" }')
     [ "$kind" = gh-pr ] \
         || deny "SPADE guard: on-green merges are verified through gh pr merge only. Use gh pr merge so the guard can check the PR."
+    refuse_elsewhere
     number=$(printf '%s' "$merge" | awk -F'\t' '{ for (k = 4; k <= NF; k++) if (substr($k, 1, 1) != "-") { sub(/.*\/pull\//, "", $k); print $k; exit } }')
     if [ -z "$number" ]; then
         number=$(cd "$repo" && gh pr view --json number -q .number 2>/dev/null)
