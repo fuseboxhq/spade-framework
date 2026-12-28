@@ -780,6 +780,8 @@ expect_deny_reason "nested clone, the parent's verdict and the clone's own polic
 printf 'abc123 PASS\n' > "$nest/clone/.spade/guard/reviewed-head-41"
 expect_allow "nested clone, its own verdict" "$(green_merge "$nest" "cd clone && gh pr merge 41 $pin")"
 check "nested clone, every gh call ran in it" only_ran_in "$nest/clone"
+make_repo "$nest/clone" human false
+expect_deny_reason "nested clone under human, from an on-green parent" "(read $nest/clone/.spade/config)" "$(green_merge "$nest" "cd clone && gh pr merge 41 $pin")"
 
 # A worktree of the session folder's own repository keeps the session folder's
 # policy and records, whatever its branch's config says.

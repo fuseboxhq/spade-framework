@@ -1239,10 +1239,18 @@ guard_merge() {
             else
                 # Another repository's checkout nested in a session repository
                 # answers for its own PR, under the session repository's
-                # policy: a config that appears mid-session does not count.
+                # policy. A config that appears mid-session cannot loosen that,
+                # but one that says human still holds.
                 config="$repo/.spade/config"
                 nested=$(other_checkout "$target" "$repo")
-                [ -z "$nested" ] || repo="$nested"
+                if [ -n "$nested" ]; then
+                    repo="$nested"
+                    if [ -f "$repo/.spade/config" ] && [ "$(config_value autonomy.deliver.merge)" != agent ]; then
+                        session_config="$config"
+                        config="$repo/.spade/config"
+                        [ "$(config_value autonomy.deliver.merge)" = human ] || config="$session_config"
+                    fi
+                fi
             fi ;;
     esac
     [ -n "$config" ] || config="$repo/.spade/config"
